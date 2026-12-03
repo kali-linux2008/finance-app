@@ -257,3 +257,26 @@ async def test_t212_rejection_is_explained_in_dutch(store):
     async with httpx.AsyncClient() as c:
         with pytest.raises(trading.TradeError, match="kleiner dan het minimum"):
             await trading.place(store, c, req(amount=5))
+
+
+@respx.mock
+async def test_okx_market_for_strategies(store):
+    okx_market(btc=0.004, eur=200)
+    order = respx.post(f"{OKX}/api/v5/trade/order").respond(json={"code": "0", "data": [{"ordId": "9", "sCode": "0"}]})
+    store.set_setting("trade.daymax", 10)  # dagmaximum geldt niet voor de strategie
+    async with httpx.AsyncClient() as c:
+        sold = await trading.okx_market(store, c, "BTC", "verkopen", qty=0.01, request_id="stAc1s1", action="ladder-verkoop")
+        again = await trading.okx_market(store, c, "BTC", "verkopen", qty=0.01, request_id="stAc1s1", action="ladder-verkoop")
+        bought = await trading.okx_market(store, c, "BTC", "kopen", eur=125, request_id="stAm2026-12", action="ladder-inleg")
+        with pytest.raises(trading.TradeError, match="Niet genoeg vrij saldo"):
+            await trading.okx_market(store, c, "BTC", "kopen", eur=500, request_id="stAt1", action="ladder-terugkoop")
+    assert sold["qty"] == 0.004 and sold["eur"] == pytest.approx(0.004 * 90000 * 0.999, abs=0.01)  # niet meer dan er staat
+    assert again["repeat"] and len(order.calls) == 2  # zelfde id: niet nog eens verstuurd
+    sell, buy = (json.loads(call.request.content) for call in order.calls)
+    assert sell["side"] == "sell" and sell["sz"] == "0.004" and buy["sz"] == "125.00" and buy["tgtCcy"] == "quote_ccy"
+    assert bought["qty"] == pytest.approx(125 / 90000)
+    assert trading.used_today(store) == 0  # telt niet mee voor het dagmaximum van gewone orders
+    store.set_secret("okx.handel", {"key": "K", "secret": "S", "passphrase": "P", "demo": False, "domain": OKX})
+    async with httpx.AsyncClient() as c:
+        with pytest.raises(trading.TradeError, match="echt geld staat uit"):
+            await trading.okx_market(store, c, "BTC", "kopen", eur=50, request_id="stB", action="ladder-inleg")

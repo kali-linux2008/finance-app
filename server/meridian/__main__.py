@@ -44,6 +44,7 @@ HELP = """Meridian-server beheren
   python -m meridian bank wis tot 2024-12-31   oude banktransacties weghalen (saldi blijven staan)
   python -m meridian rendement             nu waard vs. ingelegd per broker (start t212 5000 = eerdere stortingen)
   python -m meridian herbalanceren         doelverdeling en advies (doel aandelen 70 crypto 20 cash 10 goud 0 · bijkopen 375)
+  python -m meridian strategie             BTC-ladder bekijken · strategie stop = alles pauzeren (noodstop)
   python -m meridian apparaten             gekoppelde telefoons tonen (apparaten weg 2 = één ontkoppelen)
   python -m meridian ontkoppel             alle telefoons ontkoppelen
 """
@@ -537,6 +538,39 @@ def cmd_bank(args: list[str]) -> None:
     print("\nControleren hoe alles is ingedeeld: python -m meridian bank tegenpartijen")
 
 
+def cmd_strategy(args: list[str]) -> None:
+    """strategie · strategie stop (alles pauzeren) · strategie start <id>"""
+    from . import strategy
+
+    s = Store()
+    items = strategy.all_(s)
+    if args[:1] == ["stop"]:
+        for x in items:
+            strategy.update(s, x["id"], {"active": False})
+        print(f"{len(items)} strategie(ën) gepauzeerd. Er worden geen orders meer geplaatst.")
+        return
+    if args[:1] == ["start"] and len(args) == 2:
+        try:
+            strategy.update(s, args[1], {"active": True})
+        except strategy.StrategyError as e:
+            print("Mislukt:", e)
+            return
+        print("Hervat.")
+        return
+    if not items:
+        print("Nog geen strategieën. Maak er een in de app: Orders → Strategieën.")
+        return
+    for x in items:
+        v = strategy.view(x)
+        print(f"{x['id']}  {x['name']}  {'actief' if x['active'] else 'gepauzeerd'} · {v['phaseName']} · cyclus {x['cycle']}")
+        print(f"   {x['btc']:.6f} BTC op OKX · pot {eur(x['pot'])} · ATH-doel {eur(x['athTarget'])}")
+        if v["next"]:
+            print(f"   Volgende: {v['next']}")
+        for e in x.get("log", [])[:3]:
+            print(f"   {datetime.fromtimestamp(e['at']):%d-%m %H:%M}  {e['text']}")
+    print("\nNoodstop: python -m meridian strategie stop")
+
+
 def cmd_returns(args: list[str]) -> None:
     """rendement · rendement start <t212|okx> <bedrag> (stortingen van vóór je eerste CSV)"""
     from . import portfolio, returns
@@ -731,6 +765,8 @@ def main(argv: list[str]) -> None:
         cmd_bank(args)
     elif cmd == "herbalanceren":
         cmd_rebalance(args)
+    elif cmd == "strategie":
+        cmd_strategy(args)
     elif cmd == "handel":
         cmd_trade(args)
     elif cmd == "apparaten":

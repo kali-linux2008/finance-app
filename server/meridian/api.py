@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Literal
 
 import httpx
@@ -13,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import __version__, alerts, appupdate, auth, banktx, config, digest, maintenance, notify, plans, portfolio, prices, rebalance, reminders, returns, trading
+from . import __version__, alerts, appupdate, auth, banktx, config, digest, maintenance, notify, plans, portfolio, prices, rebalance, reminders, returns, strategy, trading
 from .sources import rabocsv, rabopdf
 from .store import Store
 
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI):
         "koersalerts": alerts.loop(s, c),
         "csv-herinnering": reminders.loop(s),  # wekelijkse herinnering Rabo-CSV
         "meldingen": digest.loop(s, c),  # weekoverzicht, mijlpalen, dividend, grote bewegingen
+        "strategie": strategy.loop(s, c),  # BTC-ladder met ATH-pot
         "onderhoud": maintenance.loop(s, c),  # back-up, bronnen bijwerken, storingen
     }
     state["tasks"] = {name: asyncio.create_task(coro, name=name) for name, coro in loops.items()}
@@ -486,6 +488,53 @@ async def post_rebalance(body: RebalanceBody, s: Store = Depends(store), c: http
     except rebalance.RebalanceError as e:
         raise HTTPException(400, str(e)) from e
     return {"results": results, "ok": all(r["ok"] for r in results)}
+
+
+# Strategieën: BTC-ladder met ATH-pot (volledig automatisch op OKX).
+
+@app.get("/api/strategie", dependencies=[Depends(device)])
+async def get_strategies(s: Store = Depends(store), c: httpx.AsyncClient = Depends(client)) -> dict:
+    try:
+        mk = await strategy.market(c)
+    except prices.PriceError:
+        mk = None
+    return {"strategies": [strategy.view(x, mk) for x in strategy.all_(s)], "market": mk,
+            "okx": {"connected": trading.connected(s)["okx"], "demo": trading.is_demo(s, "okx"), "live": trading.live_allowed(s),
+                    "btc": await strategy.okx_btc(s, c)},
+            "profiles": list(strategy.PROFILES)}
+
+
+@app.post("/api/strategie", dependencies=[Depends(device)])
+async def post_strategy(body: dict, s: Store = Depends(store), c: httpx.AsyncClient = Depends(client)) -> dict:
+    try:
+        price = (await strategy.market(c))["price"]
+    except prices.PriceError as e:
+        raise HTTPException(503, "Geen BTC-koers: probeer het zo nog eens.") from e
+    try:
+        new = strategy.validate(body, price, datetime.now(config.TZ))
+    except strategy.StrategyError as e:
+        raise HTTPException(400, str(e)) from e
+    new["lastPrice"] = price
+    strategy._note(new, f"Aangemaakt bij {strategy.eur(price)} met {new['btc']:.6f} BTC op OKX.")
+    strategy._save(s, new)
+    return strategy.view(new)
+
+
+@app.put("/api/strategie/{sid}", dependencies=[Depends(device)])
+def put_strategy(sid: str, body: dict, s: Store = Depends(store)) -> dict:
+    try:
+        return strategy.view(strategy.update(s, sid, body))
+    except (strategy.StrategyError, TypeError, ValueError) as e:
+        raise HTTPException(400, str(e) if isinstance(e, strategy.StrategyError) else "Een van de getallen klopt niet.") from e
+
+
+@app.post("/api/strategie/{sid}/verwijder", dependencies=[Depends(device)])
+def delete_strategy(sid: str, s: Store = Depends(store)) -> dict:
+    try:
+        strategy.remove(s, sid)
+    except strategy.StrategyError as e:
+        raise HTTPException(404, str(e)) from e
+    return {"ok": True}
 
 
 # App-updates: de nieuwste APK die op de server is gebouwd.

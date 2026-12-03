@@ -1,5 +1,6 @@
 // Lopende orders: per broker de status, en open orders die je kunt wijzigen (limiet ±0,5%) of annuleren.
-import { router } from 'expo-router';
+// Tweede tabblad: strategieën (BTC-ladder met ATH-pot) die de server automatisch uitvoert.
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
@@ -7,13 +8,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { FadeUp, ScreenIn } from '../components/motion';
 import { T } from '../components/T';
-import { IconButton, TickerBox } from '../components/ui';
+import { IconButton, Segmented, TickerBox } from '../components/ui';
 import { SAMPLE_ORDER_PRICES, SAMPLE_ORDERS } from '../data/sample';
 import { amendOrder, cancelOrder, getOrders, type Broker, type OpenOrder } from '../lib/api';
 import { currencyPrefix, num } from '../lib/format';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import { tileColors } from '../theme/tiles';
+import { StrategyPanel } from './Strategies';
 
 const AMBER = '#D9A441';
 const SAMPLE_BROKERS: Broker[] = [
@@ -33,6 +35,8 @@ export function Orders() {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState<{ id: string; draft: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'orders' | 'strategie'>(params.tab === 'strategie' ? 'strategie' : 'orders');
 
   const load = useCallback(async () => {
     if (!live || !server) return;
@@ -104,6 +108,10 @@ export function Orders() {
         <IconButton name="arrow_back" size={24} onPress={() => router.back()} />
         <T size={16} w={700} style={{ marginLeft: 4 }}>Orders</T>
       </View>
+      <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12 }}>
+        <Segmented items={[['orders', 'Orders'], ['strategie', 'Strategieën']]} value={tab} onChange={setTab} weights={[700, 600]} />
+      </View>
+      {tab === 'strategie' ? <StrategyPanel bottom={insets.bottom} /> : (
       <ScrollView
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         showsVerticalScrollIndicator={false}
@@ -223,6 +231,7 @@ export function Orders() {
             : 'Limietorders bij Trading 212 vervallen na 30 dagen. OKX-orders blijven staan tot je annuleert.'}
         </T>
       </ScrollView>
+      )}
     </ScreenIn>
   );
 }
