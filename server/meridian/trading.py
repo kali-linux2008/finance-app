@@ -411,6 +411,54 @@ async def _place_okx(client: httpx.AsyncClient, secret: dict, prod: Product, req
     return {"id": f"{pair['instId']}:{row.get('ordId', '')}", "qty": qty, "limit": limit, "status": "geplaatst"}
 
 
+async def okx_market(store: Store, client: httpx.AsyncClient, ccy: str, side: str, *, eur: float | None = None,
+                     qty: float | None = None, request_id: str, action: str) -> dict:
+    """Marktorder op OKX voor een munt, buiten de portefeuille om (voor strategieën).
+
+    Kopen met een bedrag in euro (`eur`), verkopen met een aantal munten (`qty`, hooguit wat op
+    OKX staat). Geen dagmaximum: de strategie heeft zijn eigen maximum per order. Wel het logboek
+    en dezelfde request-id-bescherming. Geeft {qty, eur, price, demo, id} terug."""
+    async with _lock:
+        if prev := store.order_by_request(request_id):
+            if not prev["ok"]:
+                raise TradeError(prev.get("message") or "Eerder mislukt.")
+            return {"qty": prev.get("qty") or 0.0, "eur": prev["amount"], "price": prev.get("price"),
+                    "demo": bool(prev["demo"]), "id": prev.get("broker_id"), "repeat": True}
+        secret = trade_secret(store, "okx")
+        demo = bool(secret.get("demo"))
+        log = {"request_id": request_id, "broker": "okx", "demo": int(demo), "action": action, "symbol": ccy, "kind": "markt"}
+        try:
+            pair = await _okx_pair(client, secret, ccy)
+            rate = await _quote_eur(client, pair["quote"])
+            last = await _okx_last(client, secret, pair["instId"])
+            held, cash = await _okx_account(client, secret, ccy, pair["quote"])
+            body = {"instId": pair["instId"], "tdMode": "cash", "ordType": "market",
+                    "clOrdId": re.sub(r"[^A-Za-z0-9]", "", request_id)[:32]}
+            if side == "kopen":
+                amount_q = (eur or 0) / rate
+                if (eur or 0) < MIN_EUR:
+                    raise TradeError("Minimaal € 1.")
+                if amount_q > cash + 0.005:
+                    raise TradeError(f"Niet genoeg vrij saldo op OKX: {_eur(cash * rate)} beschikbaar, {_eur(eur or 0)} nodig.")
+                body.update(side="buy", sz=f"{amount_q:.2f}", tgtCcy="quote_ccy")
+                got_qty, got_eur = amount_q / last, round(eur or 0, 2)
+            else:
+                want = min(qty or 0, held)
+                got_qty = floor_to(want, pair["lotSz"])
+                if got_qty < pair["minSz"] or got_qty <= 0:
+                    raise TradeError(f"Te weinig {ccy} op OKX om te verkopen (minimaal {pair['minSz']:g}, er staat {held:g}).")
+                body.update(side="sell", sz=f"{got_qty:.10f}".rstrip("0").rstrip("."))
+                got_eur = round(got_qty * last * rate * (1 - FEE["okx"]), 2)
+            rows = await okx.request(client, secret, "POST", "/api/v5/trade/order", body=body)
+        except (TradeError, okx.OkxError, prices.PriceError, httpx.HTTPError) as e:
+            row = store.log_order(**log, amount=round(eur or 0, 2), ok=0, message=_describe(e))
+            raise TradeError(row["message"], getattr(e, "status", 400)) from e
+        order_id = f"{pair['instId']}:{(rows[0] if rows else {}).get('ordId', '')}"
+        store.log_order(**log, amount=got_eur, ok=1, qty=got_qty, price=round(last * rate, 2), broker_id=order_id,
+                        message="geplaatst")
+        return {"qty": got_qty, "eur": got_eur, "price": round(last * rate, 2), "demo": demo, "id": order_id}
+
+
 def _result(row: dict) -> dict:
     return {"ok": bool(row["ok"]), "demo": bool(row["demo"]), "broker": row["broker"], "brokerName": NAMES[row["broker"]],
             "orderId": row.get("broker_id"), "qty": row.get("qty"), "limit": row.get("price"),

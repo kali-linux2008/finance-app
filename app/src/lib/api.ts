@@ -1,6 +1,7 @@
 // Praten met je eigen Meridian-server. Elk verzoek heeft een tijdslimiet en een begrijpelijke foutmelding.
 import type { Category, Outside, Position, Source } from '../data/sample';
 import type { ServerManual, ServerOrder } from './rebalance';
+import type { Profile, Strategy, StrategyState } from './strategy';
 import type { Period } from './series';
 import type { Candle, OrderType, Quote, Side } from './trade';
 
@@ -235,3 +236,21 @@ export const getNotifySettings = (cfg: ServerConfig) => request<NotifySettings>(
 
 export const saveNotifySettings = (cfg: ServerConfig, s: { types?: Record<string, boolean>; goal?: number; move?: number }) =>
   request<NotifySettings>(`${cfg.url}/api/meldingen/instellingen`, { ...post(cfg, s), method: 'PUT' });
+
+// Strategieën: BTC-ladder met ATH-pot (de server voert hem uit op OKX).
+export type NewStrategy = {
+  name?: string; btc: number; avgPrice?: number; monthly: number; day: number; profile: Profile;
+  anchorAth: number; extendedAth: number; maxOrder: number; ladder: { price: number; pct: number }[];
+  tranches: number[]; executeNow: number[];
+};
+
+export const getStrategies = (cfg: ServerConfig) => request<StrategyState>(`${cfg.url}/api/strategie`, auth(cfg), 30000);
+
+export const createStrategy = (cfg: ServerConfig, s: NewStrategy) =>
+  request<Strategy>(`${cfg.url}/api/strategie`, post(cfg, s), 30000);
+
+export const updateStrategy = (cfg: ServerConfig, id: string, change: { active?: boolean; monthly?: number; maxOrder?: number; profile?: Profile }) =>
+  request<Strategy>(`${cfg.url}/api/strategie/${encodeURIComponent(id)}`, { ...post(cfg, change), method: 'PUT' });
+
+export const deleteStrategy = (cfg: ServerConfig, id: string) =>
+  request<{ ok: boolean }>(`${cfg.url}/api/strategie/${encodeURIComponent(id)}/verwijder`, post(cfg, {}));
