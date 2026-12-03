@@ -1,4 +1,4 @@
-// Zoeken om iets aan je volglijst toe te voegen: je eigen aandelen en elke crypto op OKX.
+// Zoeken: iets aan je volglijst toevoegen, of meteen kopen (je eigen aandelen en elke crypto op OKX).
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
@@ -11,6 +11,7 @@ import { IconButton } from '../components/ui';
 import { addWatch, getWatch, searchInstruments, type SearchResult } from '../lib/api';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
+import { useTrade } from '../state/trade';
 import { font } from '../theme/tokens';
 
 export function Search() {
@@ -18,6 +19,7 @@ export function Search() {
   const insets = useSafeAreaInsets();
   const { say } = useApp();
   const { server } = useData();
+  const { openTrade } = useTrade();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [busy, setBusy] = useState(false);
@@ -112,6 +114,12 @@ export function Search() {
                 </View>
                 <T size={12} color={c.muted} numberOfLines={1} style={{ marginTop: 2 }}>{r.name} · {r.cat === 'cr' ? 'Crypto' : 'Aandeel of ETF'}</T>
               </View>
+              {r.cat === 'cr' || r.own ? (
+                <Pressable onPress={() => openTrade(r.key, 'kopen', r.name)} accessibilityLabel={`${r.tk} kopen`} hitSlop={4}
+                  style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, boxShadow: `inset 0 0 0 1px ${c.goldLine}`, justifyContent: 'center' }}>
+                  <T size={13} w={700} color={c.gold}>Kopen</T>
+                </Pressable>
+              ) : null}
               <Icon name={watched.has(r.key) ? 'check' : 'add'} size={22} color={watched.has(r.key) ? c.pos : c.accent} />
             </Pressable>
           </FadeUp>

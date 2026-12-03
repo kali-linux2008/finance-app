@@ -77,3 +77,15 @@ describe('overig', () => {
     expect(requestId(1, 0.1)).not.toBe(requestId(1, 0.2));
   });
 });
+
+describe('elke munt op OKX', () => {
+  const { coinPosition } = jest.requireActual('../trade');
+  it('maakt een positie voor een munt die je nog niet hebt, en gebruikt je eigen als je hem al hebt', () => {
+    const own = [{ id: 'btc', tk: 'BTC', name: 'Bitcoin', cls: 'Crypto', cat: 'cr', src: 'OKX', value: 100, tile: 2, price: 90000 }];
+    expect(coinPosition('okx:BTC', own)?.id).toBe('btc');
+    const eth = coinPosition('okx:eth', own, 'Ethereum');
+    expect(eth).toMatchObject({ id: 'okx:ETH', tk: 'ETH', name: 'Ethereum', cat: 'cr', value: 0 });
+    expect(coinPosition('t212-VWCE', own)).toBeNull();
+    expect(coinPosition('okx:../x', own)).toBeNull();
+  });
+});
