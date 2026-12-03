@@ -57,3 +57,20 @@ describe('positie-statistieken', () => {
     expect(st.find((s) => s.k === 'Rendement')?.color).toBe('pos');
   });
 });
+
+describe('doelen', () => {
+  const { bufferMonths, milestones, projection, reachLabel: label } = jest.requireActual('../goals');
+  it('projectie, mijlpalen en buffer', () => {
+    const p = projection(10000, 500, 7, 500000);
+    expect(p[0]).toBe(10000);
+    expect(p[p.length - 13]).toBeGreaterThanOrEqual(500000);
+    const from = new Date(2026, 11, 3);
+    expect(label(12, from)).toBe('dec 2027');
+    expect(label(0, from)).toBe('nu al');
+    const m = milestones(200000, 500, 7, 500000, from);
+    expect(m[0]).toEqual({ label: '25%', when: 'gehaald' });
+    expect(m[2].when).toMatch(/^[a-z]{3} 20\d\d$/);
+    expect(bufferMonths(12400, 15000, 200)).toBe(13);
+    expect(bufferMonths(16000, 15000, 200)).toBe(0);
+  });
+});

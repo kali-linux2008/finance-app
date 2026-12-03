@@ -2,7 +2,7 @@
 // start dan alleen dit stukje JavaScript). Lukt het niet, dan de laatst bewaarde stand.
 import { getHistory, getPortfolio, type ServerConfig } from '../lib/api';
 import { getItem, KEYS, setItem } from '../lib/storage';
-import { downsample, topMovers, view, type WidgetData, type WidgetView } from './model';
+import { downsample, topMovers, view, type Goals, type WidgetData, type WidgetView } from './model';
 
 export type WidgetResult = { view: WidgetView | null; message?: string };
 
@@ -32,5 +32,6 @@ export async function loadWidgetData(cfg?: ServerConfig | null): Promise<WidgetR
     if (raw) data = JSON.parse(raw) as WidgetData;
   }
   if (!data) return { view: null, message: 'Server niet bereikbaar' };
-  return { view: view(data, privacy) };
+  const profile = await getItem(KEYS.profile).catch(() => null);
+  return { view: view(data, privacy, profile ? (JSON.parse(profile) as Goals) : undefined) };
 }

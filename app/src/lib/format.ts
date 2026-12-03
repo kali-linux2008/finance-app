@@ -65,3 +65,6 @@ export function splitCents(v: number): [string, string] {
   const [whole, cents] = num(v, 2).split(',');
   return [EURO + whole, ',' + cents];
 }
+
+/** "Jarno Fokker" → "JF"; leeg → "?". */
+export const initials = (name: string) => name.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';

@@ -48,8 +48,8 @@ def test_kind_from_statement_wins(store):
     found, txs = rabopdf.parse(rabopdf.to_text(PDF.read_bytes()))
     rabocsv.save(store, found)
     store.add_bank_tx(txs)
-    names = [p.name for p in rabocsv.source(store, set()).positions]
-    assert names == ["Betaalrekening ·6789", "Spaarrekening ·3210"]
+    pos = rabocsv.source(store, set()).positions
+    assert [(p.name, p.tile) for p in pos] == [("Betaalrekening ·6789", 4), ("Spaarrekening ·3210", 3)]
 
 
 @needs_pdftotext

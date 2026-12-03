@@ -29,4 +29,5 @@ export const KEYS = {
   seenEvent: 'meridian.seenEvent',
   privacy: 'meridian.privacy',
   widget: 'meridian.widget',
+  profile: 'meridian.profile',
 };

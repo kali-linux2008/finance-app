@@ -3,8 +3,9 @@ import { View } from 'react-native';
 import { NavBar } from '../components/NavBar';
 import { ScreenIn } from '../components/motion';
 import { useApp, useColors } from '../state/app';
+import { Activity } from './Activity';
+import { Goals } from './Goals';
 import { Overview } from './Overview';
-import { Placeholder } from './Placeholder';
 import { Portfolio } from './Portfolio';
 
 export function Tabs() {
@@ -15,8 +16,8 @@ export function Tabs() {
       <ScreenIn key={tab}>
         {tab === 'overview' ? <Overview /> : null}
         {tab === 'portfolio' ? <Portfolio /> : null}
-        {tab === 'goals' ? <Placeholder title="Doelen" text="FIRE-projectie met schuifregelaars en de noodbuffer komen in een volgende stap." /> : null}
-        {tab === 'activity' ? <Placeholder title="Activiteit" text="Alle transacties per maand, met filters, komen in een volgende stap." /> : null}
+        {tab === 'goals' ? <Goals /> : null}
+        {tab === 'activity' ? <Activity /> : null}
       </ScreenIn>
       <NavBar />
     </View>

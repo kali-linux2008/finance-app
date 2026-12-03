@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Literal
@@ -14,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import __version__, alerts, appupdate, auth, banktx, config, digest, maintenance, notify, plans, portfolio, prices, rebalance, reminders, returns, strategy, trading
+from . import __version__, alerts, appupdate, auth, banktx, config, digest, maintenance, notify, plans, portfolio, prices, profile, rebalance, reminders, returns, strategy, trading
 from .sources import rabocsv, rabopdf
 from .store import Store
 
@@ -425,6 +426,28 @@ async def post_pdf(request: Request, s: Store = Depends(store)) -> dict:
 @app.get("/api/bank/overzicht", dependencies=[Depends(device)])
 def get_bank_summary(maanden: int = 12, s: Store = Depends(store)) -> dict:
     return {**banktx.summary(s, max(1, min(maanden, 36))), "rules": banktx.rules(s)}
+
+
+@app.get("/api/bank/transacties", dependencies=[Depends(device)])
+def get_bank_transactions(maand: str, s: Store = Depends(store)) -> dict:
+    if not re.fullmatch(r"\d{4}-\d{2}", maand):
+        raise HTTPException(400, "Kies een maand als 2026-11.")
+    return {"month": maand, "transactions": banktx.transactions(s, maand), "categories": banktx.CATEGORIES}
+
+
+# Profiel: naam en doelen.
+
+@app.get("/api/profiel", dependencies=[Depends(device)])
+def get_profile(s: Store = Depends(store)) -> dict:
+    return profile.get(s)
+
+
+@app.put("/api/profiel", dependencies=[Depends(device)])
+def put_profile(body: dict, s: Store = Depends(store)) -> dict:
+    try:
+        return profile.update(s, body)
+    except profile.ProfileError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.get("/api/rendement", dependencies=[Depends(device)])

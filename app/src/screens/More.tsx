@@ -9,35 +9,49 @@ import { T } from '../components/T';
 import { ToggleRow } from '../components/Toggle';
 import { UpdateRow } from '../components/UpdateCard';
 import { Card, IconButton } from '../components/ui';
-import { OPEN_ORDERS } from '../data/sample';
+import { ConfirmAuth } from '../components/ConfirmAuth';
 import { disableNotifications, enableNotifications, inExpoGo } from '../lib/alerts';
+import { initials } from '../lib/format';
 import { getItem, KEYS } from '../lib/storage';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import { useLock } from '../state/lock';
 
-// Vierde waarde: het scherm dat al bestaat; zonder route volgt het in een latere stap.
+// Vierde waarde: het scherm. Rijen zonder scherm zie je alleen in het voorbeeld (ze komen later).
 const ROWS: [IconName, string, string, string?][] = [
-  ['pending_actions', 'Lopende orders', `${OPEN_ORDERS} open`, '/orders'],
+  ['pending_actions', 'Lopende orders', 'Orders en strategieën (BTC-ladder)', '/orders'],
   ['autorenew', 'Periodiek inleggen', 'Plannen, pauzeren, historie', '/periodiek'],
   ['star', 'Volglijst', 'Koersen volgen en koersalerts', '/volglijst'],
   ['balance', 'Herbalanceren', 'Doel vs. nu', '/herbalanceren'],
   ['calendar_month', 'Dividendkalender', 'Ex- en uitbetaaldata'],
   ['summarize', 'Rapporten', 'Maand- en jaaroverzicht'],
   ['insights', 'Inzichten & allocatie', 'Regio, valuta, kosten, Box 3'],
-  ['payments', 'Inkomen & dividend', 'Afgelopen 12 maanden'],
-  ['link', 'Bronnen', '5 gekoppeld'],
   ['account_balance', 'Rabobank-afschrift', 'Saldi bijwerken met een PDF of CSV', '/bank'],
   ['notifications', 'Meldingen', 'Alle meldingen van je server', '/meldingen'],
   ['tune', 'Meldingen instellen', 'Welke meldingen je krijgt', '/meldingen-instellen'],
 ];
 
+
 export function More() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { theme, setTheme, privacy, togglePrivacy, say } = useApp();
-  const { lock, biometricAvailable, biometricEnabled, setBiometricEnabled } = useLock();
-  const { server, error } = useData();
+  const { theme, setTheme, privacy, togglePrivacy, say, goTab } = useApp();
+  const { lock, reset, biometricAvailable, biometricEnabled, setBiometricEnabled } = useLock();
+  const { server, error, live, profile, sources, unpair } = useData();
+  const [confirmReset, setConfirmReset] = useState(false);
+  const rows = live ? ROWS.filter((r) => r[3]) : ROWS;
+
+  const doReset = async () => {
+    setConfirmReset(false);
+    try {
+      if (notify) await disableNotifications().catch(() => {});
+      await unpair();
+      router.dismissAll?.();
+      await reset();
+    } catch (e) {
+      say((e as Error).message);
+    }
+  };
   const soon = () => say('Komt in een volgende stap');
   const [notify, setNotify] = useState(false);
 
@@ -69,12 +83,12 @@ export function More() {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 + insets.bottom }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingHorizontal: 24, paddingBottom: 16 }}>
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-            <T size={18} w={700}>JV</T>
+            <T size={18} w={700}>{initials(profile.name)}</T>
           </View>
-          <View>
-            <T serif size={22}>Joris de Vries</T>
-            <T size={13} color={c.muted}>Basisvaluta EUR · 5 bronnen</T>
-          </View>
+          <Pressable onPress={() => { router.back(); goTab('goals'); }} style={{ flex: 1 }}>
+            <T serif size={22}>{profile.name || 'Je naam'}</T>
+            <T size={13} color={c.muted}>{live ? `${sources.length} ${sources.length === 1 ? 'bron' : 'bronnen'} · gegevens bij Doelen` : 'Basisvaluta EUR · 5 bronnen'}</T>
+          </Pressable>
         </View>
 
         <Card style={{ marginHorizontal: 12, paddingVertical: 4 }}>
@@ -89,7 +103,7 @@ export function More() {
             <Icon name="chevron_right" size={20} color={c.faint} />
           </Pressable>
           <UpdateRow />
-          {ROWS.map(([icon, label, sub, route]) => (
+          {rows.map(([icon, label, sub, route]) => (
             <Pressable key={label} onPress={route ? () => router.push(route as never) : soon} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 }}>
               <Icon name={icon} size={22} color={c.muted} />
               <View style={{ flex: 1 }}>
@@ -122,7 +136,17 @@ export function More() {
           <Icon name="lock" size={20} />
           <T size={15} w={600}>Vergrendelen</T>
         </Pressable>
+
+        <Pressable onPress={() => setConfirmReset(true)} style={{ marginTop: 10, marginHorizontal: 16, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}>
+          <T size={14} w={600} color={c.neg}>App resetten</T>
+        </Pressable>
+        <T size={12} lh={1.5} color={c.faint} style={{ paddingHorizontal: 32, textAlign: 'center' }}>
+          Wist op dit toestel je pincode, koppeling en instellingen. Je gegevens op de server blijven staan; daarna koppel je opnieuw met een koppelcode.
+        </T>
       </ScrollView>
+      {confirmReset ? (
+        <ConfirmAuth title="App resetten?" sub="Alles op deze telefoon wordt gewist. Je server houdt je gegevens." onOk={doReset} onCancel={() => setConfirmReset(false)} />
+      ) : null}
     </ScreenIn>
   );
 }
