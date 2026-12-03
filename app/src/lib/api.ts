@@ -1,5 +1,6 @@
 // Praten met je eigen Meridian-server. Elk verzoek heeft een tijdslimiet en een begrijpelijke foutmelding.
-import type { Outside, Position, Source } from '../data/sample';
+import type { Category, Outside, Position, Source } from '../data/sample';
+import type { ServerManual, ServerOrder } from './rebalance';
 import type { Period } from './series';
 import type { Candle, OrderType, Quote, Side } from './trade';
 
@@ -171,9 +172,66 @@ export const searchInstruments = async (cfg: ServerConfig, q: string) =>
   (await request<{ results: SearchResult[] }>(`${cfg.url}/api/zoek?q=${encodeURIComponent(q)}`, auth(cfg), 20000)).results;
 
 // Rabobank-CSV: saldi uit een gedownload bestand (bijv. je spaarrekening).
-export type CsvState = { accounts: { iban: string; balance: number; date: string }[]; uploaded: number | null; reminder: string; found?: number };
+export type CsvState = {
+  accounts: { iban: string; balance: number; date: string; kind?: string | null }[];
+  uploaded: number | null; reminder: string; found?: number; newTransactions?: number;
+};
 
 export const getBankCsv = (cfg: ServerConfig) => request<CsvState>(`${cfg.url}/api/bank/csv`, auth(cfg));
 
 export const uploadBankCsv = (cfg: ServerConfig, text: string) =>
   request<CsvState>(`${cfg.url}/api/bank/csv`, post(cfg, { text }), 30000);
+
+/** Rekeningafschrift (PDF) uit de Rabo-app. Op de telefoon gaat het bestand rechtstreeks van schijf naar de server. */
+export async function uploadBankPdf(cfg: ServerConfig, uri: string, native: boolean): Promise<CsvState> {
+  const url = `${cfg.url}/api/bank/pdf`;
+  const headers = { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/pdf' };
+  if (!native) return request<CsvState>(url, { method: 'POST', headers, body: await (await fetch(uri)).blob() }, 120000);
+  const FS = await import('expo-file-system/legacy');
+  let res: { status: number; body: string };
+  try {
+    res = await FS.uploadAsync(url, uri, { httpMethod: 'POST', uploadType: FS.FileSystemUploadType.BINARY_CONTENT, headers });
+  } catch {
+    throw new ApiError('Server niet bereikbaar. Staat hij aan en zit je telefoon op hetzelfde netwerk?');
+  }
+  let body: { detail?: string } & Record<string, unknown> = {};
+  try {
+    body = JSON.parse(res.body);
+  } catch {
+    // geen JSON
+  }
+  if (res.status >= 400) throw new ApiError(typeof body.detail === 'string' ? body.detail : `Server gaf fout ${res.status}`, res.status);
+  return body as unknown as CsvState;
+}
+
+// Herbalanceren: doel per klasse, en wat je moet doen om daar te komen.
+export type RebalanceState = {
+  targets: Record<Category, number> | null;
+  current: Record<Category, number>;
+  amount?: number;
+  buyOnly: { cls: Category; name: string; amount: number }[] | null;
+  proposals: { orders: ServerOrder[]; manual: ServerManual[] } | null;
+};
+export type RebalanceResult = ServerOrder & { ok: boolean; message: string | null };
+
+export const getRebalance = (cfg: ServerConfig) => request<RebalanceState>(`${cfg.url}/api/herbalanceren`, auth(cfg), 30000);
+
+export const saveTargets = (cfg: ServerConfig, targets: Record<Category, number>) =>
+  request<{ targets: Record<Category, number> }>(`${cfg.url}/api/herbalanceren`, { ...post(cfg, { targets }), method: 'PUT' });
+
+export const executeRebalance = (cfg: ServerConfig, orders: ServerOrder[], requestId: string) =>
+  request<{ results: RebalanceResult[]; ok: boolean }>(`${cfg.url}/api/herbalanceren/uitvoeren`, post(cfg, { orders, requestId }), 120000);
+
+// Meldingen-instellingen: welke soorten aan staan en je FIRE-doel.
+export type NotifySettings = {
+  types: Record<string, boolean>;
+  labels: Record<string, string>;
+  goal: number;
+  move: number;
+  csvReminder: string;
+};
+
+export const getNotifySettings = (cfg: ServerConfig) => request<NotifySettings>(`${cfg.url}/api/meldingen/instellingen`, auth(cfg));
+
+export const saveNotifySettings = (cfg: ServerConfig, s: { types?: Record<string, boolean>; goal?: number; move?: number }) =>
+  request<NotifySettings>(`${cfg.url}/api/meldingen/instellingen`, { ...post(cfg, s), method: 'PUT' });

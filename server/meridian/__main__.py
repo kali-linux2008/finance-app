@@ -37,9 +37,9 @@ HELP = """Meridian-server beheren
   python -m meridian handel periodiek      periodiek inleggen bekijken (aan / uit / maximum 400)
   (handelssleutel van je echte account: bron trading212-handel --echt / bron okx-handel --echt)
   python -m meridian melding               laatste meldingen tonen (melding test = testmelding)
-  python -m meridian melding csv           wekelijkse herinnering voor de Rabo-CSV (zo 10 / uit / test)
+  python -m meridian melding csv           wekelijkse herinnering voor je Rabo-afschrift (zo 10 / uit / test)
   python -m meridian melding soorten       koersalerts, dividend, mijlpalen, weekoverzicht aan/uit; doel <bedrag>
-  python -m meridian bank                  waar je geld heen gaat (uit je Rabo-CSV): inleg, abonnementen, uitgaven
+  python -m meridian bank                  waar je geld heen gaat (uit je Rabo-afschrift): inleg, abonnementen, uitgaven
   python -m meridian bank tegenpartijen    hoe je tegenrekeningen zijn ingedeeld · bank regel <IBAN> <soort>
   python -m meridian bank wis tot 2024-12-31   oude banktransacties weghalen (saldi blijven staan)
   python -m meridian rendement             nu waard vs. ingelegd per broker (start t212 5000 = eerdere stortingen)
@@ -460,7 +460,7 @@ def cmd_csv_reminder(s: Store, args: list[str]) -> None:
     if args[:1] in (["aan"], ["uit"]):
         cur["on"] = args[0] == "aan"
     elif args[:1] == ["test"]:
-        notify.add(s, "Rabo-CSV", "Testherinnering: tik hier om je CSV-bestand te kiezen.", "csv")
+        notify.add(s, "Rabobank-afschrift", "Testherinnering: tik hier om je PDF of CSV te kiezen.", "csv")
         print("Testherinnering klaargezet.")
         return
     elif args:
@@ -471,7 +471,7 @@ def cmd_csv_reminder(s: Store, args: list[str]) -> None:
         cur.update(on=True, day=reminders.DAYS.index(day), hour=int(args[1]))
     if args:
         s.set_setting(reminders.KEY, cur)
-    print(f"Herinnering Rabo-CSV: {reminders.describe(s)}.")
+    print(f"Herinnering Rabo-afschrift: {reminders.describe(s)}.")
     print("Aanpassen: melding csv zo 10 · melding csv uit · melding csv test")
 
 
@@ -526,7 +526,7 @@ def cmd_bank(args: list[str]) -> None:
         return
     data = banktx.summary(s)
     if not data["count"]:
-        print("Nog geen transacties. Stuur een Rabo-CSV vanuit de app (Meer → Rabo-CSV).")
+        print("Nog geen transacties. Stuur je Rabo-afschrift (PDF of CSV) vanuit de app (Meer → Rabobank-afschrift).")
         return
     inv = data["invested"]
     print(f"Sinds {data['since']}: ingelegd bij Trading 212 {eur(inv['t212'])}, OKX {eur(inv['okx'])}, "
