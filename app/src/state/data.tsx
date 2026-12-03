@@ -1,9 +1,9 @@
 // Waar de cijfers vandaan komen: je eigen server (als die gekoppeld is) of anders de voorbeelddata.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
-import { DAY_CHANGE, OUTSIDE, POSITIONS, SOURCES, TOTAL, type Outside, type Position, type Source } from '../data/sample';
+import { DAY_CHANGE, GOALS, OUTSIDE, POSITIONS, SOURCES, TOTAL, type Outside, type Position, type Source } from '../data/sample';
 import { checkEvents } from '../lib/alerts';
-import { ApiError, checkServer, getAppBuild, getEvents, getPortfolio, normalizeUrl, pairDevice, type AppBuild, type PortfolioResponse, type ServerConfig, type ServerEvent } from '../lib/api';
+import { ApiError, checkServer, getAppBuild, getEvents, getPortfolio, getProfile, normalizeUrl, pairDevice, saveProfile, type AppBuild, type PortfolioResponse, type ServerConfig, type UserProfile, type ServerEvent } from '../lib/api';
 import { investedAndCost } from '../lib/portfolio';
 import { deleteItem, getItem, KEYS, setItem } from '../lib/storage';
 import { canUpdate, installedVersion, isNewer } from '../lib/update';
@@ -37,7 +37,13 @@ type DataState = Holdings & {
   update: AppBuild | null;
   pair: (url: string, code: string) => Promise<void>;
   unpair: () => Promise<void>;
+  /** Naam en doelen; met server van de server, anders het voorbeeld uit het ontwerp. */
+  profile: UserProfile;
+  setProfile: (change: Partial<UserProfile>) => Promise<void>;
 };
+
+export const SAMPLE_PROFILE: UserProfile = { name: 'Joris de Vries', monthly: GOALS.monthly, returnPct: GOALS.returnPct, buffer: GOALS.buffer, fire: GOALS.fire };
+const EMPTY_PROFILE: UserProfile = { name: '', monthly: 500, returnPct: 7, buffer: 15000, fire: 500000 };
 
 const sampleCost = investedAndCost(POSITIONS);
 export const SAMPLE: Holdings = {
@@ -67,12 +73,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<ServerEvent[]>([]);
   const [seen, setSeen] = useState(0);
   const [update, setUpdate] = useState<AppBuild | null>(null);
+  const [profile, setProfileState] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     getItem(KEYS.server)
       .then((raw) => raw && setServer(JSON.parse(raw) as ServerConfig))
       .catch(() => {});
     getItem(KEYS.seenEvent).then((raw) => raw && setSeen(Number(raw))).catch(() => {});
+    getItem(KEYS.profile).then((raw) => raw && setProfileState(JSON.parse(raw) as UserProfile)).catch(() => {});
   }, []);
 
   const refresh = useCallback(async (force = false) => {
@@ -86,6 +94,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // Meldingen: nieuwe tonen op de telefoon, en de lijst bijwerken voor het belletje.
       await checkEvents(server).catch(() => {});
       setEvents((await getEvents(server).catch(() => [])).slice().reverse());
+      const p = await getProfile(server).catch(() => null);
+      if (p) {
+        setProfileState(p);
+        setItem(KEYS.profile, JSON.stringify(p)).catch(() => {});
+      }
       if (canUpdate) {
         const build = await getAppBuild(server).catch(() => null);
         setUpdate(isNewer(build, installedVersion()) ? build : null);
@@ -130,8 +143,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setServer(cfg);
   }, []);
 
+  const setProfile = useCallback(async (change: Partial<UserProfile>) => {
+    if (!server) {
+      setProfileState((p) => ({ ...(p ?? SAMPLE_PROFILE), ...change }));
+      return;
+    }
+    const p = await saveProfile(server, change);
+    setProfileState(p);
+    await setItem(KEYS.profile, JSON.stringify(p)).catch(() => {});
+  }, [server]);
+
   const unpair = useCallback(async () => {
     await deleteItem(KEYS.server);
+    await deleteItem(KEYS.profile).catch(() => {});
+    setProfileState(null);
     setServer(null);
     setHoldings(null);
     setError(null);
@@ -147,7 +172,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const value = useMemo<DataState>(() => ({
     ...(server ? holdings ?? EMPTY_LIVE : SAMPLE),
     server, loading, error, refresh, pair, unpair, events, unseen, markSeen, update,
-  }), [server, holdings, loading, error, refresh, pair, unpair, events, unseen, markSeen, update]);
+    profile: server ? profile ?? EMPTY_PROFILE : profile ?? SAMPLE_PROFILE, setProfile,
+  }), [server, holdings, loading, error, refresh, pair, unpair, events, unseen, markSeen, update, profile, setProfile]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

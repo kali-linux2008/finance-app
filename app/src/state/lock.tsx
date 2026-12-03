@@ -5,7 +5,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { lockoutEnds, lockoutRemaining, parsePinRecord, pinRecord, RELOCK_AFTER_MS } from '../lib/pin';
-import { getItem, KEYS, setItem } from '../lib/storage';
+import { deleteItem, getItem, KEYS, setItem } from '../lib/storage';
 
 /**
  * checking: opslag lezen · setup: nog geen pincode, eerst kiezen · locked: vergrendeld ·
@@ -29,6 +29,8 @@ type LockState = {
   /** Vingerafdruk vragen om iets te bevestigen; false als dat niet kan of mislukt. */
   confirmBiometric: (prompt: string) => Promise<boolean>;
   lock: () => void;
+  /** Alles op dit toestel wissen (pincode, vingerafdruk, instellingen) en opnieuw beginnen. */
+  reset: () => Promise<void>;
 };
 
 const Ctx = createContext<LockState | null>(null);
@@ -142,6 +144,15 @@ export function LockProvider({ children }: { children: ReactNode }) {
     setPhase((p) => (p === 'setup' || p === 'checking' ? p : 'locked'));
   }, []);
 
+  const reset = useCallback(async () => {
+    clearTimeout(loadingTimer.current);
+    const keys = [KEYS.pin, KEYS.failures, KEYS.biometric, KEYS.notify, KEYS.lastEvent, KEYS.seenEvent, KEYS.privacy, KEYS.widget, KEYS.profile, KEYS.server];
+    await Promise.all(keys.map((k) => deleteItem(k).catch(() => {})));
+    setFailures({ n: 0, at: 0 });
+    setEnabled(true);
+    setPhase('setup');
+  }, []);
+
   // Langer dan een minuut weg geweest? Dan opnieuw vergrendelen.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
@@ -160,8 +171,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<LockState>(() => ({
     phase, waitUntil, biometricAvailable, biometricEnabled, setBiometricEnabled,
-    setupPin, submitPin, unlockWithBiometric, verifyPin, confirmBiometric, lock,
-  }), [phase, waitUntil, biometricAvailable, biometricEnabled, setBiometricEnabled, setupPin, submitPin, unlockWithBiometric, verifyPin, confirmBiometric, lock]);
+    setupPin, submitPin, unlockWithBiometric, verifyPin, confirmBiometric, lock, reset,
+  }), [phase, waitUntil, biometricAvailable, biometricEnabled, setBiometricEnabled, setupPin, submitPin, unlockWithBiometric, verifyPin, confirmBiometric, lock, reset]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

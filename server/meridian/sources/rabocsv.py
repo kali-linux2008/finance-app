@@ -129,11 +129,12 @@ def source(store: Store, skip_ibans: set[str], today: date | None = None) -> Sou
         if v.get("cur", "EUR") != "EUR":
             continue
         d = date.fromisoformat(v["date"])
+        name = v.get("kind") or kind.get(iban, "Spaarrekening")
         res.positions.append(Position(
-            id=f"rabocsv-{iban[-6:]}", tk="RABO", name=f"{v.get('kind') or kind.get(iban, 'Spaarrekening')} ·{iban[-4:]}", cls="Cash", cat="cash",
-            src="Rabobank", value=v["balance"], tile=3,
-            note=f"Saldo uit je CSV-bestand, laatste transactie op {d.day}-{d.month}-{d.year}.",
+            id=f"rabocsv-{iban[-6:]}", tk="RABO", name=f"{name} ·{iban[-4:]}", cls="Cash", cat="cash",
+            src="Rabobank", value=v["balance"], tile=3 if name == "Spaarrekening" else 4,  # 3 = spaargeld (noodbuffer)
+            note=f"Saldo uit je Rabobank-afschrift, laatste transactie op {d.day}-{d.month}-{d.year}.",
         ))
         if (today - d).days > STALE_DAYS + 30:
-            res.warnings.append(f"Rabobank ·{iban[-4:]}: het saldo is van {d.day}-{d.month}. Stuur een nieuwe CSV.")
+            res.warnings.append(f"Rabobank ·{iban[-4:]}: het saldo is van {d.day}-{d.month}. Stuur een nieuw afschrift.")
     return res

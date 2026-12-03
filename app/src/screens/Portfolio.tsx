@@ -101,12 +101,21 @@ export function Portfolio() {
         </View>
       ))}
 
-      {/* De volglijst krijgt echte koersen bij de koersalerts (stap 6). */}
+      {live ? (
+        <Pressable onPress={() => router.push('/volglijst')} style={{ marginTop: 24, marginHorizontal: 16, padding: 16, borderRadius: 18, backgroundColor: c.surface, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="star" size={22} color={c.gold} />
+          <View style={{ flex: 1 }}>
+            <T size={15} w={600}>Volglijst</T>
+            <T size={12} color={c.muted} style={{ marginTop: 2 }}>Koersen volgen en koersalerts</T>
+          </View>
+          <Icon name="chevron_right" size={20} color={c.faint} />
+        </Pressable>
+      ) : null}
       {!live ? (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 30, paddingHorizontal: 24, paddingBottom: 10 }}>
             <GoldCaption>Volglijst</GoldCaption>
-            <T size={13} w={600} color={c.accent} onPress={soon} suppressHighlighting>Alles · {WATCHLIST.length}</T>
+            <T size={13} w={600} color={c.accent} onPress={() => router.push('/volglijst')} suppressHighlighting>Alles · {WATCHLIST.length}</T>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 12 }}>
             {watch.map((u) => <WatchTile key={u.tk} u={u} onPress={soon} />)}

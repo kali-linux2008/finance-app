@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { T } from '../components/T';
 import { isTooSimple, PIN_LENGTH, pressKey } from '../lib/pin';
 import { useApp } from '../state/app';
+import { useData } from '../state/data';
 import { useLock } from '../state/lock';
 import { hero } from '../theme/tokens';
 
@@ -24,6 +25,7 @@ export function LockScreen() {
   const { colors: c } = useApp();
   const insets = useSafeAreaInsets();
   const { phase, waitUntil, biometricAvailable, biometricEnabled, setupPin, submitPin, unlockWithBiometric } = useLock();
+  const { profile } = useData();
   const setup = phase === 'setup';
   const bio = !setup && biometricAvailable && biometricEnabled;
 
@@ -96,7 +98,8 @@ export function LockScreen() {
     if (next.length === PIN_LENGTH) complete(next).catch(() => setBusy(false));
   };
 
-  const sub = setup ? (first ? 'Herhaal je pincode' : `Kies een pincode van ${PIN_LENGTH} cijfers`) : 'Welkom terug, Joris';
+  const firstName = profile.name.split(' ')[0];
+  const sub = setup ? (first ? 'Herhaal je pincode' : `Kies een pincode van ${PIN_LENGTH} cijfers`) : `Welkom terug${firstName ? `, ${firstName}` : ''}`;
   const hint = waiting
     ? `Te veel pogingen. Probeer het over ${waitSec} s opnieuw.`
     : message ?? (setup ? 'Je pincode blijft versleuteld op dit toestel' : bio ? 'Tik op de vingerafdruk of voer je pincode in' : 'Voer je pincode in');

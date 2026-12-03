@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { T } from '../components/T';
 import { Card, IconButton, OutlineCard, SectionTitle } from '../components/ui';
 import { BOX3, FEES_YTD, GOALS, RETURN_IRR, type Outside } from '../data/sample';
-import { eur, num, pct, share } from '../lib/format';
+import { eur, initials, num, pct, share } from '../lib/format';
 import { monthsToTarget, reachLabel } from '../lib/goals';
 import { allocation } from '../lib/portfolio';
 import { useMoney } from '../hooks/useMoney';
@@ -29,9 +29,10 @@ export function Overview() {
   const soon = () => say('Komt in een volgende stap');
   const toPortfolio = (filter: Filter) => () => goTab('portfolio', { filter, group: 'cat' });
 
-  const { live, positions, total, dayChange, invested, cost, sources, outside, loading, refresh, unseen } = useData();
+  const { live, positions, total, dayChange, invested, cost, sources, outside, loading, refresh, unseen, profile } = useData();
   const a = allocation(positions);
-  const fireMonths = monthsToTarget(total, GOALS.monthly, GOALS.returnPct, GOALS.fire);
+  const fireMonths = monthsToTarget(total, profile.monthly, profile.returnPct, profile.fire);
+  const first = profile.name.split(' ')[0];
   const buffer = live ? a.savings : GOALS.bufferSaved;
   const sharePct = (v: number) => share(total ? (v / total) * 100 : 0);
   const openSources = () => (live ? router.push('/server') : soon());
@@ -44,7 +45,7 @@ export function Overview() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingRight: 8, paddingLeft: 20 }}>
         <View>
-          <T size={13} color={c.muted}>{live ? greeting() : 'Goedemiddag, Joris'}</T>
+          <T size={13} color={c.muted}>{live ? `${greeting()}${first ? `, ${first}` : ''}` : 'Goedemiddag, Joris'}</T>
           <T serif size={22} numberOfLines={1}>{live ? longDate() : '18 oktober 2026'}</T>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -58,7 +59,7 @@ export function Overview() {
           </IconButton>
           <IconButton onPress={() => router.push('/meer')}>
             <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <T size={12} w={700}>JV</T>
+              <T size={12} w={700}>{initials(profile.name)}</T>
             </View>
           </IconButton>
         </View>
@@ -75,10 +76,10 @@ export function Overview() {
         ) : (
           <Stat label="Rendement (IRR)" value={`${pct(RETURN_IRR, 1)} /jr`} color={c.pos} divider />
         )}
-        <Stat label="Kosten 2026" value={live ? '—' : money(FEES_YTD, true)} divider onPress={soon} />
+        <Stat label="Kosten 2026" value={live ? '—' : money(FEES_YTD, true)} divider onPress={live ? undefined : soon} />
       </Card>
 
-      <SectionTitle title="Waar het staat" link="Inzichten" onLink={soon} />
+      <SectionTitle title="Waar het staat" link={live ? 'Herbalanceren' : 'Inzichten'} onLink={live ? () => router.push('/herbalanceren') : soon} />
       <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, height: 166 }}>
         <Pressable onPress={toPortfolio('Aandelen & ETF')} style={{ ...fr(48.8), backgroundColor: c.t1, borderRadius: 18 }}>
           <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
@@ -135,12 +136,12 @@ export function Overview() {
       </View>
 
       <Card onPress={() => goTab('goals')} style={{ marginTop: 24, marginHorizontal: 16, paddingVertical: 18, paddingHorizontal: 20 }}>
-        <GoalRow title="FIRE · € 500.000" pctLabel={share(total / 5000)} width={Math.min(total / 5000, 100)} color={c.accent} />
+        <GoalRow title={`FIRE · ${eur(profile.fire)}`} pctLabel={share((total / profile.fire) * 100)} width={Math.min((total / profile.fire) * 100, 100)} color={c.accent} />
         <T size={12} color={c.muted} style={{ marginTop: 10 }}>
-          Bij {eur(GOALS.monthly)} p/m en {GOALS.returnPct}% rendement: bereikt in {reachLabel(fireMonths)}
+          Bij {eur(profile.monthly)} p/m en {num(profile.returnPct, 0, 1)}% rendement: bereikt in {live ? reachLabel(fireMonths) : reachLabel(fireMonths, new Date(2026, 9, 1))}
         </T>
         <View style={{ height: 1, backgroundColor: c.line, marginVertical: 14 }} />
-        <GoalRow title="Noodbuffer · € 15.000" pctLabel={share(buffer / 150)} width={Math.min(buffer / 150, 100)} color={c.pos} />
+        <GoalRow title={`Noodbuffer · ${eur(profile.buffer)}`} pctLabel={share(profile.buffer ? (buffer / profile.buffer) * 100 : 0)} width={Math.min(profile.buffer ? (buffer / profile.buffer) * 100 : 0, 100)} color={c.pos} />
       </Card>
 
       {outside ? <OutsideCard outside={outside} /> : null}

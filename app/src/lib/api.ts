@@ -254,3 +254,26 @@ export const updateStrategy = (cfg: ServerConfig, id: string, change: { active?:
 
 export const deleteStrategy = (cfg: ServerConfig, id: string) =>
   request<{ ok: boolean }>(`${cfg.url}/api/strategie/${encodeURIComponent(id)}/verwijder`, post(cfg, {}));
+
+// Profiel: naam en doelen (op de server bewaard).
+export type UserProfile = { name: string; monthly: number; returnPct: number; buffer: number; fire: number };
+
+export const getProfile = (cfg: ServerConfig) => request<UserProfile>(`${cfg.url}/api/profiel`, auth(cfg));
+
+export const saveProfile = (cfg: ServerConfig, change: Partial<UserProfile>) =>
+  request<UserProfile>(`${cfg.url}/api/profiel`, { ...post(cfg, change), method: 'PUT' });
+
+// Bank: per maand waar je geld heen ging, en de transacties van één maand.
+export type BankCategory = 't212' | 'okx' | 'abo' | 'eigen' | 'in' | 'uit';
+export type BankMonth = { month: string } & Record<BankCategory, number>;
+export type BankSummary = {
+  categories: Record<BankCategory, string>; months: BankMonth[]; invested: Record<'t212' | 'okx' | 'abo', number>;
+  since: string | null; count: number; current: string;
+};
+export type BankTx = { date: string; amount: number; name: string | null; descr: string | null; cat: BankCategory; account: string };
+
+export const getBankSummary = (cfg: ServerConfig, months = 12) =>
+  request<BankSummary>(`${cfg.url}/api/bank/overzicht?maanden=${months}`, auth(cfg));
+
+export const getBankTransactions = async (cfg: ServerConfig, month: string) =>
+  (await request<{ transactions: BankTx[] }>(`${cfg.url}/api/bank/transacties?maand=${month}`, auth(cfg))).transactions;

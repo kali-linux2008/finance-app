@@ -104,6 +104,16 @@ def summary(store: Store, months: int = 12, today: date | None = None) -> dict:
     }
 
 
+def transactions(store: Store, month: str) -> list[dict]:
+    """Alle transacties van één maand (jjjj-mm), nieuwste eerst, met hun soort."""
+    own, user_rules = own_ibans(store), rules(store)
+    txs = [t for t in store.bank_tx(f"{month}-01") if t["date"].startswith(month)]
+    accounts = {i: v.get("kind") or "Rekening" for i, v in rabocsv.state(store)["accounts"].items()}
+    return [{"date": t["date"], "amount": t["amount"], "name": t.get("counter_name"), "descr": t.get("descr"),
+             "cat": categorize(t, own, user_rules), "account": f"{accounts.get(t['iban'], 'Rekening')} ·{t['iban'][-4:]}"}
+            for t in sorted(txs, key=lambda t: (t["date"], t["seq"]), reverse=True)]
+
+
 def counterparties(store: Store, days_back: int = 120, today: date | None = None) -> list[dict]:
     """De meest voorkomende tegenrekeningen, om regels te kunnen maken."""
     today = today or date.today()

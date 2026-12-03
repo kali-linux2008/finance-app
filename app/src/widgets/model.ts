@@ -3,6 +3,8 @@ import { GOALS, type Position } from '../data/sample';
 import { EURO, MINUS, num, pct as fmtPct } from '../lib/format';
 import { monthsToTarget } from '../lib/goals';
 
+export type Goals = { monthly: number; returnPct: number; fire: number };
+
 export type WidgetData = {
   total: number;
   /** Verandering vandaag in euro, of null als de bron dat niet weet. */
@@ -46,16 +48,17 @@ export function topMovers(positions: Pick<Position, 'tk' | 'dayChange' | 'price'
 
 const two = (n: number) => String(n).padStart(2, '0');
 
-export function view(d: WidgetData, privacy: boolean): WidgetView {
+export function view(d: WidgetData, privacy: boolean, goals: Goals = GOALS): WidgetView {
   const start = d.delta == null ? null : d.total - d.delta;
   const pctv = d.delta != null && start ? (d.delta / start) * 100 : 0;
   const up = (d.delta ?? 0) >= 0;
   const money = (v: number) => (privacy ? HIDDEN : EURO + num(v));
   const signed = (v: number) => (privacy ? HIDDEN : `${v >= 0 ? '+' : MINUS}${EURO}${num(Math.abs(v))}`);
   const t = new Date(d.at);
-  const months = monthsToTarget(d.total, GOALS.monthly, GOALS.returnPct, GOALS.fire);
-  const year = new Date(2026, 9 + months, 1).getFullYear();
-  const firePct = Math.min(100, Math.max(0, (d.total / GOALS.fire) * 100));
+  const months = monthsToTarget(d.total, goals.monthly, goals.returnPct, goals.fire);
+  const now = new Date(d.at);
+  const year = new Date(now.getFullYear(), now.getMonth() + months, 1).getFullYear();
+  const firePct = Math.min(100, Math.max(0, (d.total / goals.fire) * 100));
   return {
     total: money(d.total),
     deltaLine: d.delta == null ? 'vandaag onbekend' : `${signed(d.delta)} · ${fmtPct(pctv)} vandaag`,
@@ -66,7 +69,7 @@ export function view(d: WidgetData, privacy: boolean): WidgetView {
     movers: d.movers.map((m) => ({ tk: m.tk, pct: fmtPct(m.pct), up: m.pct >= 0 })),
     fire: {
       pct: firePct,
-      label: `${money(d.total)} van ${EURO}${num(GOALS.fire / 1000)}k${months < 720 ? ` · ${year}` : ''}`,
+      label: `${money(d.total)} van ${EURO}${num(goals.fire / 1000)}k${months < 720 ? ` · ${year}` : ''}`,
     },
   };
 }
