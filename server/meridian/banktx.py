@@ -61,6 +61,47 @@ def own_ibans(store: Store) -> set[str]:
     return (set(rabocsv.state(store)["accounts"]) | linked | {t["iban"] for t in store.bank_tx()[-500:]}) - {None}
 
 
+# Soort uitgave, op naam of omschrijving (kleine letters). De eerste die past, wint.
+SPEND = {
+    "wonen": ("Wonen", ("huur", "woonstichting", "woningcorporatie", "hypotheek", "vve ", "energie", "vattenfall", "eneco",
+                        "essent", "greenchoice", "budget energie", "waterbedrijf", "vitens", "gemeente", "waterschap")),
+    "verzekering": ("Verzekeringen", ("verzeker", "menzis", "zilveren kruis", "cz groep", "vgz", "ohra", "centraal beheer",
+                                      "interpolis", "allianz", "nn schade", "zorgverzek")),
+    "boodschappen": ("Boodschappen", ("albert heijn", "ah to go", "jumbo", "lidl", "aldi", "plus ", "dirk", "coop", "spar ",
+                                      "dekamarkt", "vomar", "picnic", "hoogvliet", "poiesz", "bakker", "slager", "kruidvat", "etos")),
+    "vervoer": ("Vervoer", ("shell", "bp ", "esso", "tango", "tinq", "total", "texaco", "gulf", "ns ", "ov-chipkaart", "translink",
+                            "parkeer", "rijschool", "anwb", "garage", "apk", "autobedrijf", "tankstation", "q-park")),
+    "abonnement": ("Abonnementen", ("abonnement", "netflix", "spotify", "disney", "videoland", "ziggo", "kpn", "odido",
+                                    "t-mobile", "vodafone", "simyo", "youtube", "apple.com", "microsoft", "playstation")),  # geen "google": "Google Pay" staat bij elke pinbetaling met je telefoon
+    "eten": ("Uit eten & afhalen", ("thuisbezorgd", "uber eats", "mcdonald", "burger king", "kfc", "domino", "new york pizza",
+                                    "restaurant", "cafe", "café", "snackbar", "subway", "starbucks", "bedrijfsrest")),
+    "winkelen": ("Winkelen", ("bol.com", "bolcom", "coolblue", "amazon", "mediamarkt", "action", "hema", "zalando", "ikea",
+                              "gamma", "praxis", "karwei", "marktplaats", "aliexpress", "temu", "decathlon", "boekenhuis")),
+    "zorg": ("Zorg", ("apotheek", "tandarts", "huisarts", "fysio", "ziekenhuis", "infomedics", "opticien")),
+}
+SPEND_OTHER = "overig"
+SPEND_NAMES = {k: v[0] for k, v in SPEND.items()} | {SPEND_OTHER: "Overig"}
+
+
+def spend_group(tx: dict) -> str:
+    """Soort uitgave voor een uitgave (Wonen, Boodschappen, …), anders "overig"."""
+    text = f" {tx.get('counter_name') or ''} {tx.get('descr') or ''} ".lower()
+    for key, (_, words) in SPEND.items():
+        if any(w in text for w in words):
+            return key
+    return SPEND_OTHER
+
+
+def spending(txs: list[dict]) -> list[dict]:
+    """Uitgaven van een lijst transacties (met soort "uit") per soort, grootste eerst."""
+    per: dict[str, float] = {}
+    for t in txs:
+        if t.get("cat") == "uit" and t["amount"] < 0:
+            g = t.get("group") or spend_group(t)
+            per[g] = per.get(g, 0.0) - t["amount"]
+    return [{"group": g, "name": SPEND_NAMES[g], "amount": round(v, 2)} for g, v in sorted(per.items(), key=lambda kv: -kv[1])]
+
+
 def categorize(tx: dict, own: set[str], user_rules: list[dict]) -> str:
     text = f"{tx.get('counter_name') or ''} {tx.get('descr') or ''}".lower()
     for r in user_rules:
@@ -109,9 +150,13 @@ def transactions(store: Store, month: str) -> list[dict]:
     own, user_rules = own_ibans(store), rules(store)
     txs = [t for t in store.bank_tx(f"{month}-01") if t["date"].startswith(month)]
     accounts = {i: v.get("kind") or "Rekening" for i, v in rabocsv.state(store)["accounts"].items()}
-    return [{"date": t["date"], "amount": t["amount"], "name": t.get("counter_name"), "descr": t.get("descr"),
-             "cat": categorize(t, own, user_rules), "account": f"{accounts.get(t['iban'], 'Rekening')} ·{t['iban'][-4:]}"}
-            for t in sorted(txs, key=lambda t: (t["date"], t["seq"]), reverse=True)]
+    out = []
+    for t in sorted(txs, key=lambda t: (t["date"], t["seq"]), reverse=True):
+        cat = categorize(t, own, user_rules)
+        out.append({"date": t["date"], "amount": t["amount"], "name": t.get("counter_name"), "descr": t.get("descr"), "cat": cat,
+                    "group": spend_group(t) if cat == "uit" else None,
+                    "account": f"{accounts.get(t['iban'], 'Rekening')} ·{t['iban'][-4:]}"})
+    return out
 
 
 def counterparties(store: Store, days_back: int = 120, today: date | None = None) -> list[dict]:

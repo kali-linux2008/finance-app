@@ -30,4 +30,5 @@ export const KEYS = {
   privacy: 'meridian.privacy',
   widget: 'meridian.widget',
   profile: 'meridian.profile',
+  welcomed: 'meridian.welcomed',
 };

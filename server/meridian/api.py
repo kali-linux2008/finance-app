@@ -433,7 +433,8 @@ def get_bank_summary(maanden: int = 12, s: Store = Depends(store)) -> dict:
 def get_bank_transactions(maand: str, s: Store = Depends(store)) -> dict:
     if not re.fullmatch(r"\d{4}-\d{2}", maand):
         raise HTTPException(400, "Kies een maand als 2026-11.")
-    return {"month": maand, "transactions": banktx.transactions(s, maand), "categories": banktx.CATEGORIES}
+    txs = banktx.transactions(s, maand)
+    return {"month": maand, "transactions": txs, "categories": banktx.CATEGORIES, "spending": banktx.spending(txs)}
 
 
 # Inkomen (dividend), Box 3 en het jaaroverzicht.

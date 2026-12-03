@@ -42,3 +42,21 @@ def test_api_profile_and_transactions(store, monkeypatch):
             ("2026-10-07", "t212"), ("2026-10-05", "uit"), ("2026-10-03", "in")]
         assert r["transactions"][0]["account"].endswith("·0002")
         assert c.get("/api/bank/transacties?maand=okt", headers=h).status_code == 400
+
+
+def test_spending_groups():
+    from meridian import banktx
+
+    def tx(name, amount, descr=None):
+        return {"counter_name": name, "descr": descr, "amount": amount, "cat": "uit" if amount < 0 else "in"}
+
+    assert banktx.spend_group(tx("Albert Heijn 1609 RIJSSEN", -3)) == "boodschappen"
+    assert banktx.spend_group(tx("Woonstichting", -950, "Huur")) == "wonen"
+    assert banktx.spend_group(tx("Menzis Zorgverzekeraar NV", -89)) == "verzekering"
+    assert banktx.spend_group(tx("bol.com", -15, "Abonnement")) == "abonnement"  # abonnement wint van winkel
+    assert banktx.spend_group(tx("Iemand", -10)) == "overig"
+    s = banktx.spending([tx("Jumbo", -40), tx("Albert Heijn", -60), tx("Shell", -50), tx("Werkgever", 2000)])
+    assert s == [{"group": "boodschappen", "name": "Boodschappen", "amount": 100.0},
+                 {"group": "vervoer", "name": "Vervoer", "amount": 50.0}]
+    # Betalen met je telefoon zet "Google Pay" in de omschrijving: dat is geen abonnement.
+    assert banktx.spend_group(tx("Jumbo Rijssen", -12, "Pas: 5xxxx6036 Google Pay")) == "boodschappen"

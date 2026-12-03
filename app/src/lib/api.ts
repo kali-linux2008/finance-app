@@ -270,13 +270,14 @@ export type BankSummary = {
   categories: Record<BankCategory, string>; months: BankMonth[]; invested: Record<'t212' | 'okx' | 'abo', number>;
   since: string | null; count: number; current: string;
 };
-export type BankTx = { date: string; amount: number; name: string | null; descr: string | null; cat: BankCategory; account: string };
+export type BankTx = { date: string; amount: number; name: string | null; descr: string | null; cat: BankCategory; group?: string | null; account: string };
+export type Spending = { group: string; name: string; amount: number };
 
 export const getBankSummary = (cfg: ServerConfig, months = 12) =>
   request<BankSummary>(`${cfg.url}/api/bank/overzicht?maanden=${months}`, auth(cfg));
 
-export const getBankTransactions = async (cfg: ServerConfig, month: string) =>
-  (await request<{ transactions: BankTx[] }>(`${cfg.url}/api/bank/transacties?maand=${month}`, auth(cfg))).transactions;
+export const getBankMonth = (cfg: ServerConfig, month: string) =>
+  request<{ transactions: BankTx[]; spending: Spending[] }>(`${cfg.url}/api/bank/transacties?maand=${month}`, auth(cfg));
 
 // Inkomen (dividend van Trading 212), Box 3 en het jaaroverzicht.
 export type Dividend = { tk: string; date: string; amount: number };

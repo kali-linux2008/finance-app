@@ -6,7 +6,7 @@ import { BrandMark } from '../components/BrandMark';
 import { T } from '../components/T';
 import { useApp } from '../state/app';
 
-export const SPLASH_MS = 1200;
+export const SPLASH_MS = 800;  // was 1,2 s: sneller bij je cijfers
 
 export function Splash({ onDone }: { onDone: () => void }) {
   const { theme } = useApp();
