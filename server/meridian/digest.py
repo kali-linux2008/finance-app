@@ -214,6 +214,8 @@ async def loop(store: Store, client: httpx.AsyncClient) -> None:
             positions = (await portfolio.build(store, client))["positions"]
             moves(store, positions, now)
             record_prices(store, positions, now)
+            from . import yearly  # hier pas: yearly gebruikt banktx, dat rabocsv gebruikt
+            yearly.capture(store, positions, now)
             from . import fills  # hier pas: fills gebruikt zelf digest
             await fills.check(store, client)
         except Exception:  # noqa: BLE001

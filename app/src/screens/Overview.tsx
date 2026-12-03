@@ -79,7 +79,7 @@ export function Overview() {
         <Stat label="Kosten 2026" value={live ? '—' : money(FEES_YTD, true)} divider onPress={live ? undefined : soon} />
       </Card>
 
-      <SectionTitle title="Waar het staat" link={live ? 'Herbalanceren' : 'Inzichten'} onLink={live ? () => router.push('/herbalanceren') : soon} />
+      <SectionTitle title="Waar het staat" link="Inzichten" onLink={() => router.push('/inzichten')} />
       <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, height: 166 }}>
         <Pressable onPress={toPortfolio('Aandelen & ETF')} style={{ ...fr(48.8), backgroundColor: c.t1, borderRadius: 18 }}>
           <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
@@ -148,7 +148,7 @@ export function Overview() {
 
       {/* Box 3 rekent met je vermogen op 1 januari; dat weet de server pas na een jaarwisseling. */}
       {!live ? (
-        <OutlineCard onPress={soon} style={{ marginTop: 12, marginHorizontal: 16, paddingVertical: 18, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <OutlineCard onPress={() => router.push('/inzichten')} style={{ marginTop: 12, marginHorizontal: 16, paddingVertical: 18, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <T size={14} w={600}>Box 3 · schatting 2026</T>
             <T size={12} color={c.muted} style={{ marginTop: 2 }}>Vermogen 1 jan {money(BOX3.base)} · heffingsvrij {eur(BOX3.free)}</T>

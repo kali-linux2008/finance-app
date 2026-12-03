@@ -15,7 +15,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import __version__, alerts, appupdate, auth, banktx, config, digest, maintenance, notify, plans, portfolio, prices, profile, rebalance, reminders, returns, strategy, trading
+from . import (__version__, alerts, appupdate, auth, banktx, config, digest, income, maintenance, notify, plans, portfolio, prices,
+               profile, rebalance, reminders, returns, strategy, trading, yearly)
 from .sources import rabocsv, rabopdf
 from .store import Store
 
@@ -433,6 +434,32 @@ def get_bank_transactions(maand: str, s: Store = Depends(store)) -> dict:
     if not re.fullmatch(r"\d{4}-\d{2}", maand):
         raise HTTPException(400, "Kies een maand als 2026-11.")
     return {"month": maand, "transactions": banktx.transactions(s, maand), "categories": banktx.CATEGORIES}
+
+
+# Inkomen (dividend), Box 3 en het jaaroverzicht.
+
+@app.get("/api/inkomen", dependencies=[Depends(device)])
+async def get_income(vernieuw: bool = False, s: Store = Depends(store), c: httpx.AsyncClient = Depends(client)) -> dict:
+    items, err = await income.dividends(s, c, force=vernieuw)
+    return {**income.summary(items), "connected": bool(s.get_secret("t212")), "error": err}
+
+
+@app.get("/api/box3", dependencies=[Depends(device)])
+async def get_box3(jaar: int | None = None, s: Store = Depends(store), c: httpx.AsyncClient = Depends(client)) -> dict:
+    year = jaar or datetime.now(config.TZ).year
+    if not 2020 <= year <= 2100:
+        raise HTTPException(400, "Onbekend jaar.")
+    current = yearly.split((await portfolio.build(s, c))["positions"])
+    return yearly.box3(s, year, current)
+
+
+@app.get("/api/rapport", dependencies=[Depends(device)])
+async def get_report(jaar: int | None = None, s: Store = Depends(store), c: httpx.AsyncClient = Depends(client)) -> dict:
+    year = jaar or datetime.now(config.TZ).year
+    if not 2020 <= year <= 2100:
+        raise HTTPException(400, "Onbekend jaar.")
+    items, _ = await income.dividends(s, c)
+    return yearly.report(s, year, items)
 
 
 # Profiel: naam en doelen.
