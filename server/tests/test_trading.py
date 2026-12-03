@@ -5,7 +5,7 @@ import pytest
 import respx
 from fastapi.testclient import TestClient
 
-from meridian import api, auth, portfolio, trading
+from meridian import api, auth, config, portfolio, prices, trading
 from meridian.sources import trading212
 
 T212 = trading212.DEMO
@@ -280,3 +280,25 @@ async def test_okx_market_for_strategies(store):
     async with httpx.AsyncClient() as c:
         with pytest.raises(trading.TradeError, match="echt geld staat uit"):
             await trading.okx_market(store, c, "BTC", "kopen", eur=50, request_id="stB", action="ladder-inleg")
+
+
+@respx.mock
+async def test_buy_any_okx_coin(store):
+    """Een munt die je nog niet hebt (via de volglijst/zoeken): `okx:ETH`."""
+    prices._cache.clear()
+    respx.get(f"{OKX}/api/v5/public/instruments").respond(json={"code": "0", "data": [
+        {"instId": "ETH-EUR", "state": "live", "lotSz": "0.000001", "minSz": "0.0001", "tickSz": "0.01"}]})
+    for host in (OKX, config.OKX_URL):  # openbare koers (config) en handelsaccount (je regio)
+        respx.get(f"{host}/api/v5/market/ticker").respond(json={"code": "0", "data": [{"last": "2500", "sodUtc0": "2450"}]})
+    respx.get(f"{OKX}/api/v5/account/balance").respond(json={"code": "0", "data": [{"details": [
+        {"ccy": "EUR", "availBal": "300"}]}]})
+    order = respx.post(f"{OKX}/api/v5/trade/order").respond(json={"code": "0", "data": [{"ordId": "1", "sCode": "0"}]})
+    async with httpx.AsyncClient() as c:
+        q = await trading.quote(store, c, "okx:ETH")
+        assert q["tk"] == "ETH" and q["name"] == "Ethereum" and q["sellQty"] == 0 and q["cash"] == 300
+        res = await trading.place(store, c, req(pos_id="okx:eth", amount=50, request_id="e-1"))
+        # BTC heb je al (positie "btc"): dan wordt dat de positie, zodat verkopen ook kan.
+        assert (await trading.find_product(store, c, "okx:BTC")).pos_id == "btc"
+        with pytest.raises(trading.TradeError, match="niet via de app"):
+            await trading.find_product(store, c, "okx:../x")
+    assert res["ok"] and json.loads(order.calls[0].request.content)["instId"] == "ETH-EUR"

@@ -47,6 +47,19 @@ export function tradeVia(p: Position, live: boolean): 'Trading 212' | 'OKX' | nu
   return null;
 }
 
+/**
+ * Positie voor een munt op OKX die je (nog) niet hebt, zoals `okx:ETH` uit de volglijst.
+ * Heb je hem wel, dan geeft dit je eigen positie terug (dan kun je ook verkopen).
+ */
+export function coinPosition(key: string, positions: Position[], name?: string): Position | null {
+  const m = /^okx:([A-Za-z0-9]{1,15})$/.exec(key);
+  if (!m) return null;
+  const tk = m[1].toUpperCase();
+  const own = positions.find((p) => p.cat === 'cr' && p.tk === tk);
+  if (own) return own;
+  return { id: `okx:${tk}`, tk, name: name ?? tk, cls: 'Crypto', cat: 'cr', src: 'OKX', value: 0, tile: 2, qty: 0, unit: tk, price: 1, cur: 'EUR', trade: 'OKX' };
+}
+
 /** Keypad: bedrag als tekst met komma, max. 2 decimalen en 7 cijfers (zoals het prototype). */
 export function pressAmount(x: string, key: string): string {
   if (key === '⌫') return x.slice(0, -1);

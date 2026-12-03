@@ -2,6 +2,7 @@
 // controleren → vingerafdruk of pincode → klaar. Met voorbeelddata wordt er niets verstuurd;
 // met je server gaat de order naar het oefenaccount (demo) van Trading 212 of OKX.
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Easing, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +10,7 @@ import { getOhlc, getTradeQuote, placeOrder, type OrderResult } from '../lib/api
 import { currencyPrefix, num } from '../lib/format';
 import { PIN_LENGTH, pressKey } from '../lib/pin';
 import {
-  estimate, parseAmount, pressAmount, requestId, sampleCandles, sampleQuote, stepLimit, tradeVia,
+  coinPosition, estimate, parseAmount, pressAmount, requestId, sampleCandles, sampleQuote, stepLimit, tradeVia,
   type Candle, type OrderType, type Quote, type Side,
 } from '../lib/trade';
 import { useApp, useColors } from '../state/app';
@@ -68,7 +69,7 @@ function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }
   }, [k, onClose]);
 
   const picks = useMemo(() => positions.filter((p) => tradeVia(p, live)), [positions, live]);
-  const pos = posId ? positions.find((p) => p.id === posId) ?? null : null;
+  const pos = posId ? positions.find((p) => p.id === posId) ?? coinPosition(posId, positions, target.name) : null;
   const via = pos ? tradeVia(pos, live) : null;
 
   // Koers, saldo en wat je kunt verkopen: bij echte data van de server (oefenaccount).
@@ -214,6 +215,10 @@ function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }
                     <T size={14} color={c.muted} style={{ padding: 16 }}>Je hebt nog geen beleggingen bij Trading 212 of OKX.</T>
                   )}
                 </View>
+                <Pressable onPress={() => { close(); router.push('/zoeken'); }} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 16 }}>
+                  <Icon name="search" size={20} color={c.accent} />
+                  <T size={14} w={700} color={c.accent}>Andere munt kopen op OKX</T>
+                </Pressable>
               </ScrollView>
             </>
           ) : null}

@@ -16,6 +16,7 @@ import { fmtDayMonth } from '../lib/format';
 import { alertSub, clampPct, pctLabel, price, QUICK, STEP, target, type Direction } from '../lib/watch';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
+import { useTrade } from '../state/trade';
 
 const H = 120;
 
@@ -24,6 +25,7 @@ export function PriceAlert({ alertKey }: { alertKey: string }) {
   const insets = useSafeAreaInsets();
   const { say } = useApp();
   const { server } = useData();
+  const { openTrade } = useTrade();
   const [quote, setQuote] = useState<PriceQuote | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [history, setHistory] = useState<number[]>([]);
@@ -83,7 +85,12 @@ export function PriceAlert({ alertKey }: { alertKey: string }) {
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', padding: 4, height: 56 }}>
       <IconButton name="arrow_back" size={24} onPress={() => router.back()} />
-      <T size={16} w={700} style={{ marginLeft: 4 }}>Koersalert</T>
+      <T size={16} w={700} style={{ flex: 1, marginLeft: 4 }}>Koersalert</T>
+      {quote && (alertKey.startsWith('okx:') || quote.own) ? (
+        <Pressable onPress={() => openTrade(alertKey, 'kopen', quote.name)} style={{ height: 36, paddingHorizontal: 16, marginRight: 8, borderRadius: 18, backgroundImage: c.btnBg, justifyContent: 'center' }}>
+          <T size={14} w={700} color={c.onAccent}>Kopen</T>
+        </Pressable>
+      ) : null}
     </View>
   );
 

@@ -145,7 +145,7 @@ export type PriceAlert = {
   id: string; key: string; tk: string; name: string; cur: string;
   dir: 'boven' | 'onder'; price: number; repeat: boolean; created: number; armed?: boolean;
 };
-export type PriceQuote = { key: string; tk: string; name: string; price: number; cur: string; chg: number | null; cat?: string; alerts: PriceAlert[] };
+export type PriceQuote = { key: string; tk: string; name: string; price: number; cur: string; chg: number | null; cat?: string; own?: boolean; alerts: PriceAlert[] };
 export type WatchItem = { key: string; tk: string; name: string; cat?: string; price: number | null; cur: string | null; chg: number | null; spark: number[] | null };
 export type WatchState = { items: WatchItem[]; alerts: PriceAlert[] };
 export type SearchResult = { key: string; tk: string; name: string; cat: string; own: boolean };

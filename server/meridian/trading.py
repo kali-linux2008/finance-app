@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import portfolio, prices
+from . import alerts, portfolio, prices
 from .sources import okx, trading212
 from .store import Store
 
@@ -66,10 +66,25 @@ def product_from(p: dict) -> Product | None:
     return None
 
 
+COIN = re.compile(r"okx[:-]([A-Za-z0-9]{1,15})")
+
+
 async def find_product(store: Store, client: httpx.AsyncClient, pos_id: str) -> Product:
+    """Een positie uit je portefeuille, of een munt op OKX die je nog niet hebt (`okx:ETH`)."""
     data = await portfolio.build(store, client)
     pos = next((p for p in data["positions"] if p["id"] == pos_id), None)
     prod = product_from(pos) if pos else None
+    if not prod and (m := COIN.fullmatch(pos_id)):
+        ccy = m.group(1).upper()
+        own = next((p for p in data["positions"] if p.get("cat") == "cr" and p.get("tk") == ccy), None)
+        if own and (prod := product_from(own)):
+            return prod  # heb je hem al: dan gewoon die positie (verkopen kan dan ook)
+        try:
+            price, _ = await prices.eur_price(client, ccy)
+        except prices.PriceError:
+            price = 0.0
+        if price > 0:
+            return Product("okx", f"okx:{ccy}", ccy, alerts.NAMES.get(ccy, ccy), ccy, "EUR", price, price, ccy)
     if not prod:
         raise TradeError("Deze belegging kun je niet via de app verhandelen.", 404)
     return prod
