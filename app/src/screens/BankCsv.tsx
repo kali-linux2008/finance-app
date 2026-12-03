@@ -1,5 +1,5 @@
-// Rabo-CSV: saldi uit een gedownload bestand, voor rekeningen die de bankkoppeling niet doorgeeft
-// (zoals je spaarrekening). Je krijgt er elke week een herinnering voor.
+// Rabobank-afschrift: saldi en transacties uit een gedownload bestand (PDF uit de Rabo-app of CSV
+// van de website), voor rekeningen die de bankkoppeling niet doorgeeft. Elke week een herinnering.
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
@@ -9,27 +9,33 @@ import { Icon } from '../components/Icon';
 import { ScreenIn } from '../components/motion';
 import { T } from '../components/T';
 import { Button, Card, GoldCaption, IconButton } from '../components/ui';
-import { getBankCsv, uploadBankCsv, type CsvState } from '../lib/api';
+import { getBankCsv, uploadBankCsv, uploadBankPdf, type CsvState } from '../lib/api';
 import { eur, fmtDayMonth, fmtTime } from '../lib/format';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 
 const STEPS = [
-  'Open rabobank.nl in je browser en log in (Rabo Online Bankieren).',
-  'Kies je spaarrekening → Download transacties.',
-  'Kies het formaat CSV en een periode, bijvoorbeeld de afgelopen maand.',
-  'Tik hieronder op "Kies CSV-bestand" en kies het bestand uit Downloads.',
+  'Open de Rabo-app en download je transacties als PDF (rekeningafschrift). Kies een periode, bijvoorbeeld vanaf 1 januari.',
+  'Alle rekeningen in één PDF mag: je betaal- en spaarrekening worden allebei herkend.',
+  'Tik hieronder op "Kies PDF of CSV" en kies het bestand uit Downloads.',
+  'Een CSV van rabobank.nl (Download transacties) werkt ook.',
 ];
 
-/** Leest het gekozen bestand als tekst. */
-async function pickText(): Promise<string | null> {
+type Picked = { uri: string; pdf: boolean };
+
+/** Kies een PDF of CSV; welke het is zien we aan het type of de naam. */
+async function pickFile(): Promise<Picked | null> {
   const DocumentPicker = await import('expo-document-picker');
   const res = await DocumentPicker.getDocumentAsync({
-    type: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'text/plain', '*/*'],
+    type: ['application/pdf', 'text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'text/plain', '*/*'],
     copyToCacheDirectory: true,
   });
   if (res.canceled || !res.assets?.length) return null;
-  const uri = res.assets[0].uri;
+  const a = res.assets[0];
+  return { uri: a.uri, pdf: a.mimeType === 'application/pdf' || /\.pdf$/i.test(a.name ?? '') };
+}
+
+async function readText(uri: string): Promise<string> {
   if (Platform.OS === 'web') return (await fetch(uri)).text();
   const { File } = await import('expo-file-system');
   return new File(uri).text();
@@ -63,11 +69,14 @@ export function BankCsv() {
     setBusy(true);
     setError(null);
     try {
-      const text = await pickText();
-      if (text == null) return;
-      const r = await uploadBankCsv(server, text);
+      const file = await pickFile();
+      if (!file) return;
+      const r = file.pdf
+        ? await uploadBankPdf(server, file.uri, Platform.OS !== 'web')
+        : await uploadBankCsv(server, await readText(file.uri));
       setState(r);
-      say(`${r.found ?? 0} ${r.found === 1 ? 'rekening' : 'rekeningen'} bijgewerkt`);
+      const n = r.newTransactions ?? 0;
+      say(`${r.found ?? 0} ${r.found === 1 ? 'rekening' : 'rekeningen'} bijgewerkt · ${n} nieuwe ${n === 1 ? 'transactie' : 'transacties'}`);
       refresh(true).catch(() => {});
     } catch (e) {
       setError((e as Error).message);
@@ -82,15 +91,15 @@ export function BankCsv() {
     <ScreenIn style={{ backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: 4, height: 56 }}>
         <IconButton name="arrow_back" size={24} onPress={() => router.back()} />
-        <T size={16} w={700} style={{ marginLeft: 4 }}>Rabo-CSV</T>
+        <T size={16} w={700} style={{ marginLeft: 4 }}>Rabobank-afschrift</T>
       </View>
       {!server ? (
         <T size={15} color={c.muted} style={{ padding: 24 }}>Koppel eerst je server via Meer → Server.</T>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: 24 + insets.bottom }} showsVerticalScrollIndicator={false}>
           <T size={14} color={c.muted} lh={1.5} style={{ paddingHorizontal: 24 }}>
-            Je spaarrekening komt niet mee via de bankkoppeling. Stuur daarom af en toe een CSV-bestand; Meridian leest
-            er het saldo uit. Het bestand blijft op je eigen server.
+            Je spaarrekening komt niet mee via de bankkoppeling. Stuur daarom af en toe je afschrift (PDF of CSV);
+            Meridian leest er de saldi en transacties uit. Alleen je eigen server leest het bestand en bewaart het niet.
           </T>
 
           <View style={{ paddingTop: 20, paddingHorizontal: 24, paddingBottom: 8 }}>
@@ -108,7 +117,7 @@ export function BankCsv() {
           </Card>
 
           <View style={{ paddingTop: 16, paddingHorizontal: 16 }}>
-            <Button label={busy ? 'Bezig…' : 'Kies CSV-bestand'} icon="add" block onPress={choose} />
+            <Button label={busy ? 'Bezig met lezen…' : 'Kies PDF of CSV'} icon="add" block onPress={choose} />
             {busy ? <ActivityIndicator color={c.gold} style={{ marginTop: 12 }} /> : null}
             {error ? <T size={13} color={c.neg} lh={1.45} style={{ marginTop: 12 }}>{error}</T> : null}
           </View>
@@ -125,8 +134,8 @@ export function BankCsv() {
                     <View key={a.iban} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
                       <Icon name="account_balance" size={20} color={c.muted} />
                       <View style={{ flex: 1 }}>
-                        <T size={15} w={600}>Rekening {a.iban}</T>
-                        <T size={12} color={c.muted} style={{ marginTop: 2 }}>Laatste transactie {fmtDayMonth(d)}</T>
+                        <T size={15} w={600}>{a.kind ?? 'Rekening'} {a.iban}</T>
+                        <T size={12} color={c.muted} style={{ marginTop: 2 }}>Saldo op {fmtDayMonth(d)}</T>
                       </View>
                       <T size={15} w={600} num>{eur(a.balance, true)}</T>
                     </View>

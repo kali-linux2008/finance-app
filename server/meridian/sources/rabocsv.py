@@ -92,7 +92,7 @@ def save(store: Store, parsed: dict[str, dict], now: float | None = None) -> dic
     for iban, v in parsed.items():
         old = data["accounts"].get(iban)
         if not old or v["date"] >= old["date"]:
-            data["accounts"][iban] = v
+            data["accounts"][iban] = {**(old or {}), **{k: x for k, x in v.items() if x is not None}}
     data["uploaded"] = now
     store.set_setting(KEY, data)
     return data
@@ -130,7 +130,7 @@ def source(store: Store, skip_ibans: set[str], today: date | None = None) -> Sou
             continue
         d = date.fromisoformat(v["date"])
         res.positions.append(Position(
-            id=f"rabocsv-{iban[-6:]}", tk="RABO", name=f"{kind.get(iban, 'Spaarrekening')} ·{iban[-4:]}", cls="Cash", cat="cash",
+            id=f"rabocsv-{iban[-6:]}", tk="RABO", name=f"{v.get('kind') or kind.get(iban, 'Spaarrekening')} ·{iban[-4:]}", cls="Cash", cat="cash",
             src="Rabobank", value=v["balance"], tile=3,
             note=f"Saldo uit je CSV-bestand, laatste transactie op {d.day}-{d.month}-{d.year}.",
         ))

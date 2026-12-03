@@ -7,13 +7,14 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from . import __version__, alerts, appupdate, auth, banktx, config, digest, maintenance, notify, plans, portfolio, prices, rebalance, reminders, returns, trading
-from .sources import rabocsv
+from .sources import rabocsv, rabopdf
 from .store import Store
 
 state: dict = {}
@@ -51,12 +52,14 @@ if origins := os.environ.get("MERIDIAN_CORS_ORIGINS"):
 
 
 MAX_BODY = 6_000_000  # ruim genoeg voor een Rabo-CSV; grotere verzoeken weigeren we meteen
+MAX_BODY_PDF = rabopdf.MAX_BYTES  # een rekeningafschrift van jaren kan een paar MB zijn
 
 
 @app.middleware("http")
 async def safety(request, call_next):
     size = request.headers.get("content-length")
-    if size and size.isdigit() and int(size) > MAX_BODY:
+    limit = MAX_BODY_PDF if request.url.path == "/api/bank/pdf" else MAX_BODY
+    if size and size.isdigit() and int(size) > limit:
         return JSONResponse({"detail": "Dit verzoek is te groot."}, status_code=413)
     response = await call_next(request)
     # Bedragen en sleutels nooit in een cache, en geen verwijzingen naar buiten.
@@ -375,7 +378,8 @@ class CsvBody(BaseModel):
 def _csv_state(s: Store) -> dict:
     st = rabocsv.state(s)
     return {
-        "accounts": [{"iban": f"…{i[-4:]}", "balance": v["balance"], "date": v["date"]} for i, v in sorted(st["accounts"].items())],
+        "accounts": [{"iban": f"…{i[-4:]}", "balance": v["balance"], "date": v["date"], "kind": v.get("kind")}
+                     for i, v in sorted(st["accounts"].items())],
         "uploaded": st.get("uploaded"),
         "reminder": reminders.describe(s),
     }
@@ -396,6 +400,23 @@ def post_csv(body: CsvBody, s: Store = Depends(store)) -> dict:
         raise HTTPException(400, str(e)) from e
     rabocsv.save(s, found)
     new_tx = s.add_bank_tx(rabocsv.transactions(body.text))
+    return {**_csv_state(s), "found": len(found), "newTransactions": new_tx}
+
+
+@app.post("/api/bank/pdf", dependencies=[Depends(device)])
+async def post_pdf(request: Request, s: Store = Depends(store)) -> dict:
+    """Rekeningafschrift uit de Rabo-app (PDF), als ruwe bytes. Het bestand wordt niet bewaard."""
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > rabopdf.MAX_BYTES:
+            raise HTTPException(413, "Dit bestand is te groot. Download een kortere periode.")
+    try:
+        found, txs = await run_in_threadpool(lambda: rabopdf.parse(rabopdf.to_text(bytes(raw))))
+    except rabopdf.PdfError as e:
+        raise HTTPException(400, str(e)) from e
+    rabocsv.save(s, found)
+    new_tx = s.add_bank_tx(txs)
     return {**_csv_state(s), "found": len(found), "newTransactions": new_tx}
 
 

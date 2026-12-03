@@ -123,7 +123,7 @@ export function NotifySettings() {
             <View style={{ marginTop: 16, marginHorizontal: 24, flexDirection: 'row', gap: 10 }}>
               <Icon name="account_balance" size={18} color={c.muted} />
               <T size={13} lh={1.5} color={c.muted} style={{ flex: 1 }}>
-                {`Herinnering voor je Rabo-CSV: ${s.csvReminder}. Aanpassen kan op de server met: melding csv.`}
+                {`Herinnering voor je Rabobank-afschrift: ${s.csvReminder}. Aanpassen kan op de server met: melding csv.`}
               </T>
             </View>
           </>

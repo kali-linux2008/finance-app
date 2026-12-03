@@ -47,7 +47,7 @@ async def loop(store: Store) -> None:
     while True:
         try:
             if due(store, datetime.now(config.TZ)):
-                notify.add(store, "Rabo-CSV", "Tijd voor je wekelijkse CSV: download hem in Rabo Online Bankieren en tik hier om hem te kiezen.", "csv")
+                notify.add(store, "Rabobank-afschrift", "Tijd voor je wekelijkse afschrift: download het als PDF in de Rabo-app en tik hier om het te kiezen.", "csv")
         except Exception:  # noqa: BLE001
             log.exception("Herinnering: onverwachte fout")
         await asyncio.sleep(CHECK_EVERY)

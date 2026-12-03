@@ -89,6 +89,6 @@ def test_api_csv(store, monkeypatch):
         r = c.post("/api/bank/csv", headers=h, json={"text": "geen csv"})
         assert r.status_code == 400 and "Rabobank" in r.json()["detail"]
         r = c.post("/api/bank/csv", headers=h, json={"text": CSV}).json()
-        assert r["found"] == 2 and r["accounts"][0] == {"iban": "…0001", "balance": 12650.5, "date": "2026-10-25"}
+        assert r["found"] == 2 and r["accounts"][0] == {"iban": "…0001", "balance": 12650.5, "date": "2026-10-25", "kind": None}
         assert r["reminder"] == "elke zondag om 10:00" and r["uploaded"]
     assert not [e for e in notify.events(store) if e["kind"] == "csv"]
