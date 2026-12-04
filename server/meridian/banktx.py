@@ -172,3 +172,67 @@ def counterparties(store: Store, days_back: int = 120, today: date | None = None
         row["count"] += 1
         row["total"] = round(row["total"] + t["amount"], 2)
     return sorted(seen.values(), key=lambda r: (-r["count"], r["total"]))[:25]
+
+
+# Vaste lasten en abonnementen: wat elke maand (ongeveer) hetzelfde afgaat. Een winkel waar je vaak
+# komt (Albert Heijn) telt niet: daar wisselt het bedrag en betaal je vaak meer keren per maand.
+RECUR_MONTHS = 6      # zo ver kijken we terug
+RECUR_MIN = 3         # in minstens zoveel verschillende maanden
+RECUR_SPREAD = 0.35   # bedragen mogen hooguit zoveel van het midden afwijken (energie wisselt wat)
+
+
+def _key(t: dict) -> str:
+    if t.get("counter_iban"):
+        return t["counter_iban"]
+    return " ".join((t.get("counter_name") or t.get("descr") or "?").lower().split())[:40]
+
+
+def _median(v: list[float]) -> float:
+    s = sorted(v)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def _add_month(d: date) -> date:
+    y, m = (d.year, d.month + 1) if d.month < 12 else (d.year + 1, 1)
+    for day in (d.day, 30, 29, 28):
+        try:
+            return date(y, m, day)
+        except ValueError:
+            continue
+    return date(y, m, 28)
+
+
+def recurring(store: Store, today: date | None = None) -> dict:
+    """Vaste lasten: tegenpartijen die in minstens 3 van de laatste 6 maanden ongeveer hetzelfde afschreven."""
+    today = today or date.today()
+    y, m = today.year, today.month - RECUR_MONTHS
+    while m < 1:
+        y, m = y - 1, m + 12
+    since = f"{y}-{m:02d}-01"
+    own, user_rules = own_ibans(store), rules(store)
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for t in store.bank_tx(since):
+        if t["amount"] < 0 and categorize(t, own, user_rules) == "uit":
+            groups[_key(t)].append(t)
+    items = []
+    for txs in groups.values():
+        months = {t["date"][:7] for t in txs}
+        if len(months) < RECUR_MIN or len(txs) > len(months) * 2:
+            continue
+        amounts = [-t["amount"] for t in txs]
+        mid = _median(amounts)
+        if mid <= 0 or any(abs(a - mid) / mid > RECUR_SPREAD for a in amounts[-RECUR_MIN:]):
+            continue
+        last = txs[-1]
+        nxt = _add_month(date.fromisoformat(last["date"]))
+        per_month = sum(amounts) / len(months) if len(txs) > len(months) else mid
+        items.append({
+            "name": last.get("counter_name") or last.get("descr") or "Onbekend",
+            "group": spend_group(last), "groupName": SPEND_NAMES[spend_group(last)],
+            "amount": round(mid, 2), "perMonth": round(per_month, 2), "months": len(months),
+            "last": last["date"], "next": nxt.isoformat() if nxt >= today else None,
+        })
+    items.sort(key=lambda i: -i["perMonth"])
+    total = round(sum(i["perMonth"] for i in items), 2)
+    return {"items": items, "perMonth": total, "perYear": round(total * 12, 2), "since": since}
