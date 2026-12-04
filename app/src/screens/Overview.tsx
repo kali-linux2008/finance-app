@@ -18,6 +18,7 @@ import { getHistory, getRebalance } from '../lib/api';
 import { initials, MINUS, num, pct, share } from '../lib/format';
 import { monthsToTarget, reachLabel } from '../lib/goals';
 import { allocationVsTarget, briefing, metrics, type Metrics } from '../lib/metrics';
+import { fundCosts, worstCase } from '../lib/risk';
 import type { Targets } from '../lib/rebalance';
 import { portfolioSeries, positionSeries } from '../lib/series';
 import { useMoney } from '../hooks/useMoney';
@@ -85,6 +86,8 @@ export function Overview() {
   const invest = useMemo(() => positions.filter((p) => p.cat !== 'cash').sort((a, b) => b.value - a.value), [positions]);
   const brief = targets && positions.length ? briefing(positions, targets, m?.alpha ?? null, 'S&P 500') : null;
   const alloc = targets && positions.length ? allocationVsTarget(positions, targets) : null;
+  const worst = positions.length ? worstCase(positions) : null;
+  const costs = fundCosts(positions);
   const fireMonths = monthsToTarget(total, profile.monthly, profile.returnPct, profile.fire);
   const firePct = profile.fire ? Math.min(total / profile.fire, 1) : 0;
 
@@ -172,6 +175,13 @@ export function Overview() {
               </Pressable>
             </>
           ) : null}
+        </FadeUp>
+      ) : null}
+
+      {worst ? (
+        <FadeUp index={next()} style={{ marginTop: 16, marginHorizontal: 16, flexDirection: 'row', gap: 8 }}>
+          <Tile label="Stresstest" sub={`${worst.scenario.name}, ${worst.scenario.when}`} value={pct(worst.result.changePct, 0)} color={c.neg} />
+          <Tile label="Kosten" sub={`${num(costs.pctOfTotal, 2, 2)}% van je vermogen`} value={`${money(costs.yearly)}/jr`} color={c.ink} />
         </FadeUp>
       ) : null}
 
@@ -278,6 +288,21 @@ export function Overview() {
         </Pressable>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** Tegel naar Risico & kosten. */
+function Tile({ label, sub, value, color }: { label: string; sub: string; value: string; color: string }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={() => router.push('/risico')} style={{ flex: 1, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: c.line, gap: 6 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T size={11} w={600} color={c.goldInk} style={{ letterSpacing: 11 * 0.16, textTransform: 'uppercase' }}>{label}</T>
+        <Icon name="chevron_right" size={16} color={c.faint} />
+      </View>
+      <T serif size={22} num color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
+      <T size={11.5} color={c.muted} numberOfLines={2}>{sub}</T>
+    </Pressable>
   );
 }
 

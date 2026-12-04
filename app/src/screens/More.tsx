@@ -26,6 +26,7 @@ const ROWS: [IconName, string, string, string?][] = [
   ['payments', 'Inkomen & dividend', 'Ontvangen en verwacht dividend', '/inkomen'],
   ['summarize', 'Rapporten', 'Maand- en jaaroverzicht', '/rapporten'],
   ['insights', 'Inzichten & allocatie', 'Klasse, bron, valuta, spreiding, Box 3', '/inzichten'],
+  ['verified', 'Risico & kosten', 'Stresstest, weerbaarheid en fondskosten', '/risico'],
   ['account_balance', 'Rabobank-afschrift', 'Saldi bijwerken met een PDF of CSV', '/bank'],
   ['notifications', 'Meldingen', 'Alle meldingen van je server', '/meldingen'],
   ['tune', 'Meldingen instellen', 'Welke meldingen je krijgt', '/meldingen-instellen'],
