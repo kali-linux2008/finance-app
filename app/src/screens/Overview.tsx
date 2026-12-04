@@ -5,12 +5,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView as RNScrollView, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { CycleCard } from '../components/CycleCard';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, greeting } from '../components/LiveStatus';
 import { FadeUp, Pressy } from '../components/motion';
 import { Cap, PriveHero } from '../components/PriveHero';
+import { InvestCard } from '../components/InvestCard';
+import { SpreadCard } from '../components/SpreadCard';
 import { T } from '../components/T';
 import { UpdateBanner } from '../components/UpdateCard';
 import { IconButton } from '../components/ui';
@@ -22,7 +24,7 @@ import { monthsToTarget, reachLabel } from '../lib/goals';
 import { allocationVsTarget, briefing, metrics, type Metrics } from '../lib/metrics';
 import { fundCosts, worstCase } from '../lib/risk';
 import type { Targets } from '../lib/rebalance';
-import { portfolioSeries, positionSeries } from '../lib/series';
+import { investSeries } from '../lib/series';
 import { useMoney } from '../hooks/useMoney';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
@@ -51,8 +53,8 @@ function useYearMetrics(): Metrics | null {
   }, [live, server, asOf]);
   return useMemo(() => {
     if (live) return m;
-    const s = portfolioSeries('1J');
-    return metrics(s.pf, s.sp, 52);
+    const s = investSeries('1J');
+    return metrics(s.inv, s.sp, 52);
   }, [live, m]);
 }
 
@@ -94,7 +96,7 @@ export function Overview() {
   const firePct = profile.fire ? Math.min(total / profile.fire, 1) : 0;
 
   const cells: [string, string, string][] = [
-    ['Rendement 1 jr', m?.ret != null ? pct(m.ret, 1) : '—', c.ink],
+    ['Beleggingen 1 jr', m?.ret != null ? pct(m.ret, 1) : '—', c.ink],
     ['vs. S&P 500', m?.alpha != null ? `${pp(m.alpha)} pp` : '—', c.gold],
     ['Sharpe', m?.sharpe != null ? num(m.sharpe, 2, 2) : '—', c.ink],
     ['Volatiliteit', m?.vol != null ? `${num(m.vol, 1, 1)}%` : '—', c.ink],
@@ -152,6 +154,10 @@ export function Overview() {
       </View>
       <PriveHero />
 
+      <FadeUp index={next()} style={{ marginTop: 28 }}>
+        <InvestCard />
+      </FadeUp>
+
       <FadeUp index={next()} style={{ marginTop: 26, marginHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: c.rule }}>
         {cells.map(([label, value, color], i) => (
           <View key={label} style={{ width: '33.333%', paddingVertical: 14, paddingLeft: i % 3 ? 14 : 0, borderBottomWidth: 1, borderBottomColor: c.rule, borderLeftWidth: i % 3 ? 1 : 0, borderLeftColor: c.line, gap: 6 }}>
@@ -160,7 +166,7 @@ export function Overview() {
           </View>
         ))}
       </FadeUp>
-      {live && m ? <T size={11} color={c.faint} style={{ marginTop: 8, marginHorizontal: 22 }}>Tijdgewogen over je beleggingen: je inleg telt niet mee als rendement.</T> : null}
+      <T size={11} color={c.faint} style={{ marginTop: 8, marginHorizontal: 22 }}>Over je beleggingen (aandelen, ETF&apos;s, crypto), zonder je inleg. Bankgeld telt niet mee.</T>
 
       {brief ? (
         <FadeUp index={next()} style={{ marginTop: 30, marginHorizontal: 16, padding: 20, paddingTop: 22, borderRadius: 4, borderWidth: 1, borderColor: c.goldLine, backgroundImage: c.surfaceGrad }}>
@@ -191,33 +197,9 @@ export function Overview() {
         <CycleCard />
       </FadeUp>
 
-      {invest.length ? (
-        <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 22 }}>
-          <Heading title="Grootste posities" link={`Alle ${positions.length}`} onLink={() => goTab('portfolio', { filter: 'Alles', group: 'cat' })} />
-          <View style={{ flexDirection: 'row', marginTop: 14, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: c.rule }}>
-            <T size={10.5} color={c.faint} style={{ flex: 1, letterSpacing: 0.8, textTransform: 'uppercase' }}>Positie</T>
-            {!live ? <T size={10.5} color={c.faint} style={{ width: 58, letterSpacing: 0.8, textTransform: 'uppercase' }}>1 mnd</T> : null}
-            <T size={10.5} color={c.faint} style={{ width: 96, textAlign: 'right', letterSpacing: 0.8, textTransform: 'uppercase' }}>Waarde</T>
-          </View>
-          {invest.slice(0, 5).map((p) => {
-            const d = dayPct(p);
-            const spark = !live && p.price && p.returns ? positionSeries(p.id, p.price, p.returns[2], '1M', p.cat === 'cr') : null;
-            return (
-              <Pressable key={p.id} onPress={() => router.push(`/positie/${p.id}`)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: c.line }}>
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <T size={15} w={600} numberOfLines={1}>{p.tk} <T size={13} color={c.muted}>{p.name}</T></T>
-                  <T size={12} num color={c.faint}>{total ? `${share((p.value / total) * 100)} van totaal` : ' '}</T>
-                </View>
-                {spark ? <Spark arr={spark} color={p.returns![2] >= 0 ? c.pos : c.neg} /> : null}
-                <View style={{ width: 96, alignItems: 'flex-end', gap: 3 }}>
-                  <T size={15} w={700} num>{money(p.value)}</T>
-                  {d != null ? <T size={12} w={600} num color={d >= 0 ? c.pos : c.neg}>{pct(d)}</T> : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </FadeUp>
-      ) : null}
+      <FadeUp index={next()} style={{ marginTop: 34 }}>
+        <SpreadCard />
+      </FadeUp>
 
       {alloc ? (
         <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 22 }}>
@@ -319,17 +301,6 @@ function Heading({ title, link, onLink }: { title: string; link?: string; onLink
       <T serif size={22}>{title}</T>
       {link ? <T size={13} w={600} color={c.gold} onPress={onLink} suppressHighlighting>{link}</T> : null}
     </View>
-  );
-}
-
-function Spark({ arr, color }: { arr: number[]; color: string }) {
-  const mn = Math.min(...arr);
-  const mx = Math.max(...arr);
-  const d = arr.map((v, i) => `${i ? 'L' : 'M'}${((i / (arr.length - 1)) * 48 + 1).toFixed(1)} ${(20 - ((v - mn) / (mx - mn || 1)) * 18).toFixed(1)}`).join(' ');
-  return (
-    <Svg width={50} height={22} style={{ marginRight: 8 }}>
-      <Path d={d} fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
   );
 }
 
