@@ -4,20 +4,21 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import { useColors } from '../state/app';
 import { radius } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
+import { Pressy } from './motion';
 import { T } from './T';
 
 /** Kaart met zacht verloop en haarlijn (luxe-stijl). */
 export function Card({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   const c = useColors();
   const s: ViewStyle = { backgroundImage: c.surfaceGrad, borderRadius: radius.card, boxShadow: `inset 0 0 0 1px ${c.line}`, ...style };
-  return onPress ? <Pressable onPress={onPress} style={s}>{children}</Pressable> : <View style={s}>{children}</View>;
+  return onPress ? <Pressy onPress={onPress} style={s}>{children}</Pressy> : <View style={s}>{children}</View>;
 }
 
 /** Kaart met alleen een rand (voor zaken buiten belegd vermogen). */
 export function OutlineCard({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   const c = useColors();
   const s: ViewStyle = { borderWidth: 1, borderColor: c.line, borderRadius: radius.card, ...style };
-  return onPress ? <Pressable onPress={onPress} style={s}>{children}</Pressable> : <View style={s}>{children}</View>;
+  return onPress ? <Pressy onPress={onPress} style={s}>{children}</Pressy> : <View style={s}>{children}</View>;
 }
 
 /** Sectiekop in serif met optionele link rechts ("Inzichten", "Beheren"). */

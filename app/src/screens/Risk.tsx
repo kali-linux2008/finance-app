@@ -154,7 +154,7 @@ export function Risk() {
             <T size={14} color={c.muted}>per jaar aan fondskosten · {num(costs.pctOfTotal, 2, 2)}% van je vermogen</T>
           </View>
 
-          <View style={{ marginTop: 18, padding: 18, borderRadius: 4, borderWidth: 1, borderColor: c.goldLine, backgroundImage: c.surfaceGrad, gap: 6 }}>
+          <View style={{ marginTop: 18, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: c.goldLine, backgroundImage: c.surfaceGrad, gap: 6 }}>
             <T size={11} color={c.muted}>Wat dat je kost tot je financieel vrij bent</T>
             <T serif size={26} num color={c.gold}>{money(impact.euros)}</T>
             <T size={13} lh={1.5} color={c.muted}>

@@ -63,7 +63,7 @@ export function Balance() {
         </FadeUp>
 
         {nothingOutside ? (
-          <View style={{ marginTop: 28, marginHorizontal: 16, padding: 18, borderRadius: 4, borderWidth: 1, borderColor: c.line, gap: 10 }}>
+          <View style={{ marginTop: 28, marginHorizontal: 16, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundImage: c.surfaceGrad, gap: 10 }}>
             <T size={15} w={700}>Maak je balans compleet</T>
             <T size={13} lh={1.5} color={c.muted}>Vul je pensioen, woning, hypotheek en andere schulden in. Dan zie je hier je echte netto vermogen.</T>
             <Button label="Invullen" icon="add" onPress={() => router.push('/balans-bewerken')} />

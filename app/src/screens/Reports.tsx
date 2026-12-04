@@ -94,7 +94,7 @@ export function Reports() {
               </View>
             </HeroFrame>
 
-            <Pressable onPress={() => router.push('/jaarbrief')} style={{ marginTop: 12, marginHorizontal: 16, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: c.goldLine, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable onPress={() => router.push('/jaarbrief')} style={{ marginTop: 12, marginHorizontal: 16, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: c.goldLine, backgroundImage: c.surfaceGrad, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Icon name="edit_note" size={22} color={c.gold} />
               <View style={{ flex: 1 }}>
                 <T size={14} w={700}>Lees je jaarbrief</T>

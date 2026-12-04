@@ -37,6 +37,23 @@ def test_twr_ignores_deposits():
     assert idx[-1][1] == pytest.approx(99)
 
 
+def test_broker_cash_is_not_counted_as_invested():
+    ps = [pos("t212-vwce", "eq", 1000), pos("t212-cash", "cash", 50), pos("okx-cash", "cash", 20), pos("rabocsv-1", "cash", 9000)]
+    assert performance.broker_cash(ps) == 70
+
+
+def test_twr_measures_against_what_is_really_invested():
+    # 1000 bij de broker, waarvan 500 cash. Posities stijgen 50: dat is 10% op wat belegd is, niet 5%.
+    t0, t1 = ts("2026-01-01"), ts("2026-01-10")
+    snaps = [(t0, 1000.0), (t1, 1050.0)]
+    assert performance.twr_index(snaps, [])[-1][1] == pytest.approx(105)
+    assert performance.twr_index(snaps, [], {t0: 500.0, t1: 500.0})[-1][1] == pytest.approx(110)
+    # Cash omzetten in een aandeel is geen winst: 500 cash wordt 0 cash en 500 meer in posities.
+    assert performance.twr_index(snaps[:1] + [(t1, 1000.0)], [], {t0: 500.0, t1: 0.0})[-1][1] == pytest.approx(100)
+    # Bijna alles cash: geen percentage op een paar euro belegd.
+    assert performance.twr_index([(t0, 1000.0), (t1, 1001.0)], [], {t0: 990.0, t1: 990.0})[-1][1] == pytest.approx(100)
+
+
 def test_twr_summary_and_annualised_only_after_half_a_year():
     short = [(0.0, 100.0), (86400 * 30, 105.0)]
     assert performance.summary(short) == {"twr": 5.0, "annual": None, "years": pytest.approx(0.08, abs=0.01)}
@@ -60,6 +77,8 @@ def test_snapshots_store_invested_part(store):
     store.add_snapshot(10000, ts=1000.0, invested=6000)
     store.add_snapshot(10100, ts=5000.0)  # oude manier: zonder belegd deel
     assert store.invested_snapshots(0) == [(1000.0, 6000)]
+    store.add_snapshot(10200, ts=9000.0, invested=6100, broker_cash=300)
+    assert store.broker_cash_snapshots(0) == {9000.0: 300}
 
 
 def test_align_and_from_top():

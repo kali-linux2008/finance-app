@@ -1,21 +1,25 @@
 // Beleggingen tegenover de S&P 500: alleen aandelen, ETF's en crypto, gemeten zonder je inleg.
-// Je bankgeld en spaargeld doen hier bewust niet mee: daar geef je van uit, dat is geen belegging.
+// Cash doet hier bewust niet mee, ook niet het vrije saldo bij je broker: dat is (nog) geen belegging.
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { getPerformance } from '../lib/api';
 import { MINUS, num } from '../lib/format';
 import { totalReturn } from '../lib/metrics';
 import { investSeries, PER, type Period } from '../lib/series';
+import { wealth } from '../lib/wealth';
 import { useMoney } from '../hooks/useMoney';
 import { useColors } from '../state/app';
 import { useData } from '../state/data';
 import { LineChart, scrubIndex } from './LineChart';
+import { Card } from './Card';
 import { Cap } from './PriveHero';
 import { T } from './T';
 
 const PERIODS: [Period, string][] = [['1M', '1M'], ['1J', '1J'], ['Alles', 'Max']];
 
-type Data = { inv: number[]; sp: number[]; labels: string[] };
+type Data = { inv: number[]; sp: number[]; labels: string[]; annual: number | null; years: number };
+
+const YEAR_MS = 365.25 * 864e5;
 
 function useInvestData(period: Period): Data | null {
   const { live, server, asOf } = useData();
@@ -33,6 +37,7 @@ function useInvestData(period: Period): Data | null {
             inv: p.points.map((x) => x.v),
             sp: p.bench.length === p.points.length ? p.bench.map((x) => x.v) : [],
             labels: p.points.map((x) => PER[period].label(new Date(x.t * 1000))),
+            annual: p.annual, years: p.years,
           } : null,
         });
       })
@@ -41,7 +46,12 @@ function useInvestData(period: Period): Data | null {
       gone = true;
     };
   }, [live, server, period, asOf]);
-  if (!live) return investSeries(period);
+  if (!live) {
+    const s = investSeries(period);
+    const years = ((PER[period].n - 1) * PER[period].step) / YEAR_MS;
+    const growth = s.inv[s.inv.length - 1] / s.inv[0];
+    return { ...s, years, annual: years >= 0.5 ? (growth ** (1 / years) - 1) * 100 : null };
+  }
   return got?.period === period ? got.d : null;
 }
 
@@ -55,7 +65,12 @@ export function InvestCard() {
   const [scrub, setScrub] = useState<number | null>(null);
   const d = useInvestData(period);
 
-  const value = positions.filter((p) => p.cat === 'eq' || p.cat === 'cr').reduce((s, p) => s + p.value, 0);
+  const mine = positions.filter((p) => p.cat === 'eq' || p.cat === 'cr');
+  const { brokerCash } = wealth(positions);
+  const value = mine.reduce((s, p) => s + p.value, 0);
+  // Winst op wat je erin stopte, alleen over posities waarvan de aankoopprijs bekend is.
+  const known = mine.filter((p) => p.cost);
+  const gain = known.length ? known.reduce((s, p) => s + p.value - (p.cost ?? 0), 0) : null;
   const hasBench = !!d && d.sp.length === d.inv.length && d.sp.length > 1;
   const i = d ? scrubIndex(scrub, d.inv.length) : null;
   const upto = (arr: number[]) => arr.slice(0, (i ?? arr.length - 1) + 1);
@@ -70,7 +85,7 @@ export function InvestCard() {
 
   if (!value) return null;
   return (
-    <View style={{ marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line }}>
+    <Card>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Cap>Beleggingen</Cap>
         <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="tablist">
@@ -87,13 +102,33 @@ export function InvestCard() {
       </View>
 
       <T serif size={30} num style={{ marginTop: 12 }}>{money(value)}</T>
-      <T size={12} color={c.muted} style={{ marginTop: 2 }}>Aandelen, ETF&apos;s en crypto</T>
+      <T size={12.5} color={c.muted} style={{ marginTop: 4 }}>
+        Aandelen, ETF&apos;s en crypto
+        {gain != null ? <T size={12.5} w={700} num color={gain >= 0 ? c.pos : c.neg}>{`  ·  ${gain >= 0 ? '+' : MINUS}${money(Math.abs(gain))} winst op je inleg`}</T> : null}
+      </T>
+
+      {brokerCash > 1 ? (
+        <T size={12} color={c.faint} style={{ marginTop: 4 }}>
+          Plus {money(brokerCash)} cash bij je broker. Dat is nog niet belegd en telt hier niet mee.
+        </T>
+      ) : null}
 
       <View style={{ flexDirection: 'row', marginTop: 16, borderTopWidth: 1, borderTopColor: c.rule }}>
         <Stat label={i != null && d ? `Jij t/m ${d.labels[i]}` : 'Jouw rendement'} value={ret != null ? signedPct(ret) : '—'} color={ret == null ? c.ink : ret >= 0 ? c.pos : c.neg} />
         <Stat label="S&P 500" value={bench != null ? signedPct(bench) : '—'} color={c.bench} divider />
         <Stat label={diff == null ? 'Verschil' : diff >= 0 ? 'Voorsprong' : 'Achterstand'} value={diff != null ? `${diff >= 0 ? '+' : MINUS}${num(Math.abs(diff), 1, 1)} pp` : '—'} color={c.gold} divider />
       </View>
+
+      {/* Over meerdere jaren zegt het gemiddelde per jaar meer dan het totaal. */}
+      {d && i == null && d.annual != null && d.years >= 1 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6, marginTop: 12 }}>
+          <T size={12.5} color={c.muted}>Gemiddeld per jaar over {num(d.years, 0, 1)} jaar:</T>
+          <T size={12.5} w={700} num color={d.annual >= 0 ? c.pos : c.neg}>{signedPct(d.annual)}</T>
+          {hasBench ? (
+            <T size={12.5} num color={c.muted}>· S&amp;P 500 {signedPct(((d.sp[d.sp.length - 1] / d.sp[0]) ** (1 / d.years) - 1) * 100)}</T>
+          ) : null}
+        </View>
+      ) : null}
 
       {d && d.inv.length > 1 ? (
         <View style={{ marginTop: 16 }}>
@@ -121,9 +156,9 @@ export function InvestCard() {
         </T>
       )}
       <T size={11} lh={1.5} color={c.faint} style={{ marginTop: 12 }}>
-        Gemeten zonder je inleg, zoals fondsbeheerders dat doen. Je bank- en spaargeld tellen niet mee.
+        Gemeten over wat echt belegd is en zonder je inleg, zoals fondsbeheerders dat doen. Cash telt niet mee: niet op de bank en niet bij je broker.
       </T>
-    </View>
+    </Card>
   );
 }
 

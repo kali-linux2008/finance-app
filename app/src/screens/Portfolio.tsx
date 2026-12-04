@@ -11,6 +11,7 @@ import { OPEN_ORDERS, WATCH_ALERTS, WATCHLIST, type Instrument, type Outside } f
 import { currencyPrefix, eur, num, pct, qty, signedEur } from '../lib/format';
 import { FILTERS, groupByCategory, groupBySource, monthlyInvesting, rebalanceDeviations, type GroupRow } from '../lib/portfolio';
 import { sparkPath } from '../lib/series';
+import { wealth } from '../lib/wealth';
 import { useMoney } from '../hooks/useMoney';
 import { ErrorBanner } from '../components/LiveStatus';
 import { useApp, useColors } from '../state/app';
@@ -33,6 +34,7 @@ export function Portfolio() {
     ? { icon: 'balance' as IconName, label: 'Balans', sub: 'Doel vs. nu', dot: false, go: () => router.push('/herbalanceren') }
     : { icon: 'balance' as IconName, label: 'Balans', sub: devs ? `${devs} ${devs === 1 ? 'afwijking' : 'afwijkingen'}` : 'in balans', dot: devs > 0, go: () => router.push('/herbalanceren') };
   const links: { icon: IconName; label: string; sub: string; dot: boolean; go: () => void }[] = [orders, periodic, balance];
+  const w = wealth(positions);
   const watch = [...WATCHLIST].sort((a, b) => b.change - a.change);
   let rowIndex = 0;
 
@@ -53,6 +55,11 @@ export function Portfolio() {
             <T size={13} w={600} num color={dayChange >= 0 ? c.pos : c.neg}>{signed(dayChange, true)} vandaag</T>
           ) : null}
         </View>
+        {total > 0 ? (
+          <T size={12.5} num color={c.muted} style={{ marginTop: 4 }}>
+            Belegd {money(w.invested)} · cash {money(w.cash)}{w.other > 1 ? ` · goud & overig ${money(w.other)}` : ''}
+          </T>
+        ) : null}
       </View>
       {live ? <View style={{ height: 16 }} /> : null}
       <ErrorBanner />

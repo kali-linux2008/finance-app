@@ -1,11 +1,12 @@
-// Overzicht in de stijl van Meridian Privé: markten, vermogen met grafiek tegen de S&P 500,
-// kerncijfers, je briefing, grootste posities, allocatie met doelstreepje, bronnen en je FIRE-doel.
+// Overzicht in de stijl van Meridian Privé: markten, de blauwe vermogenskaart (alles wat je hebt),
+// je beleggingen tegenover de S&P 500 met kerncijfers, je briefing, spreiding, allocatie, bronnen en je FIRE-doel.
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView as RNScrollView, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { Card } from '../components/Card';
 import { CycleCard } from '../components/CycleCard';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, greeting } from '../components/LiveStatus';
@@ -95,14 +96,21 @@ export function Overview() {
   const fireMonths = monthsToTarget(total, profile.monthly, profile.returnPct, profile.fire);
   const firePct = profile.fire ? Math.min(total / profile.fire, 1) : 0;
 
-  const cells: [string, string, string][] = [
-    ['Beleggingen 1 jr', m?.ret != null ? pct(m.ret, 1) : '—', c.ink],
-    ['vs. S&P 500', m?.alpha != null ? `${pp(m.alpha)} pp` : '—', c.gold],
-    ['Sharpe', m?.sharpe != null ? num(m.sharpe, 2, 2) : '—', c.ink],
-    ['Volatiliteit', m?.vol != null ? `${num(m.vol, 1, 1)}%` : '—', c.ink],
-    ['Max. daling', m?.mdd != null ? `${num(m.mdd, 1, 1)}%` : '—', m?.mdd ? c.neg : c.ink],
-    ['Ongerealiseerd', cost ? signed(invested - cost) : '—', !cost ? c.ink : invested >= cost ? c.pos : c.neg],
+  const cells: [string, string, string, string][] = [
+    ['Rendement', m?.ret != null ? pct(m.ret, 1) : '—', m?.ret == null ? c.ink : m.ret >= 0 ? c.pos : c.neg,
+      'Hoeveel je beleggingen het afgelopen jaar stegen of daalden, zonder het geld dat je zelf bijstortte.'],
+    ['vs. S&P 500', m?.alpha != null ? `${pp(m.alpha)} pp` : '—', c.gold,
+      'Het verschil met de 500 grootste Amerikaanse bedrijven. Plus betekent dat je het beter deed dan de markt.'],
+    ['Sharpe', m?.sharpe != null ? num(m.sharpe, 2, 2) : '—', c.ink,
+      'Rendement per eenheid risico. Boven 1 is goed, boven 2 is uitstekend. Hoger is beter.'],
+    ['Beweeglijkheid', m?.vol != null ? `${num(m.vol, 1, 1)}%` : '—', c.ink,
+      'Hoe hard je beleggingen schommelen op jaarbasis. Een wereldwijd aandelenfonds zit rond 15%, bitcoin rond 50%.'],
+    ['Grootste daling', m?.mdd != null ? `${num(m.mdd, 1, 1)}%` : '—', m?.mdd ? c.neg : c.ink,
+      'De grootste val van een top naar een dal in het afgelopen jaar. Zo diep moest je het uitzitten.'],
+    ['Nog niet verkocht', cost ? signed(invested - cost) : '—', !cost ? c.ink : invested >= cost ? c.pos : c.neg,
+      'Winst of verlies op wat je nu bezit ten opzichte van wat je ervoor betaalde. Pas echt als je verkoopt.'],
   ];
+  const [explain, setExplain] = useState<number | null>(null);
 
   let row = 0;
   const next = () => row++;
@@ -134,7 +142,8 @@ export function Overview() {
       </View>
 
       {invest.length ? (
-        <RNScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.rule }} contentContainerStyle={{ gap: 22, paddingHorizontal: 22, paddingVertical: 10 }}>
+        <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.rule }}>
+        <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22, paddingHorizontal: 22, paddingVertical: 10 }}>
           {invest.slice(0, 8).map((p) => {
             const d = dayPct(p);
             return (
@@ -146,30 +155,47 @@ export function Overview() {
             );
           })}
         </RNScrollView>
+          {/* Koersen lopen zacht weg aan de randen. */}
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 22, backgroundImage: `linear-gradient(90deg, ${c.bg}, ${c.bg}00)` }} />
+          <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 40, backgroundImage: `linear-gradient(270deg, ${c.bg}, ${c.bg}00)` }} />
+        </View>
       ) : null}
 
       <View style={{ marginTop: 12 }}>
         <ErrorBanner />
         <UpdateBanner />
       </View>
-      <PriveHero />
+      <FadeUp index={next()} style={{ marginTop: 8 }}>
+        <PriveHero />
+      </FadeUp>
 
-      <FadeUp index={next()} style={{ marginTop: 28 }}>
+      <Group title="Beleggen" />
+      <FadeUp index={next()} style={{ marginTop: 10 }}>
         <InvestCard />
       </FadeUp>
 
-      <FadeUp index={next()} style={{ marginTop: 26, marginHorizontal: 22, flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: c.rule }}>
-        {cells.map(([label, value, color], i) => (
-          <View key={label} style={{ width: '33.333%', paddingVertical: 14, paddingLeft: i % 3 ? 14 : 0, borderBottomWidth: 1, borderBottomColor: c.rule, borderLeftWidth: i % 3 ? 1 : 0, borderLeftColor: c.line, gap: 6 }}>
-            <T size={11} color={c.muted} numberOfLines={1}>{label}</T>
-            <T serif size={20} num color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
+      <FadeUp index={next()} style={{ marginTop: 12 }}>
+        <Card inner={{ paddingVertical: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {cells.map(([label, value, color], i) => (
+              <Pressable key={label} onPress={() => setExplain(explain === i ? null : i)} accessibilityRole="button" accessibilityHint="Uitleg tonen"
+                style={{ width: '33.333%', paddingVertical: 14, paddingLeft: i % 3 ? 12 : 0, borderTopWidth: i > 2 ? 1 : 0, borderTopColor: c.line, borderLeftWidth: i % 3 ? 1 : 0, borderLeftColor: c.line, gap: 6 }}>
+                <T size={11} color={explain === i ? c.gold : c.muted} numberOfLines={1}>{label}</T>
+                <T serif size={20} num color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
+              </Pressable>
+            ))}
           </View>
-        ))}
+          <View style={{ paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: c.line }}>
+            <T size={12} lh={1.5} color={explain == null ? c.faint : c.muted}>
+              {explain == null ? 'Kerncijfers over je beleggingen in het afgelopen jaar. Tik op een cijfer voor uitleg.' : cells[explain][3]}
+            </T>
+          </View>
+        </Card>
       </FadeUp>
-      <T size={11} color={c.faint} style={{ marginTop: 8, marginHorizontal: 22 }}>Over je beleggingen (aandelen, ETF&apos;s, crypto), zonder je inleg. Bankgeld telt niet mee.</T>
 
       {brief ? (
-        <FadeUp index={next()} style={{ marginTop: 30, marginHorizontal: 16, padding: 20, paddingTop: 22, borderRadius: 4, borderWidth: 1, borderColor: c.goldLine, backgroundImage: c.surfaceGrad }}>
+        <FadeUp index={next()} style={{ marginTop: 12 }}>
+          <Card gold inner={{ paddingTop: 22 }}>
           <Cap>{`Jouw briefing · ${new Date().getDate()} ${['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][new Date().getMonth()]}`}</Cap>
           <T serif italic size={19} lh={1.45} style={{ marginTop: 14 }}>{brief.headline}</T>
           {brief.shift ? (
@@ -183,26 +209,29 @@ export function Overview() {
               </Pressable>
             </>
           ) : null}
+          </Card>
         </FadeUp>
       ) : null}
 
+      <Group title="Risico & spreiding" />
       {worst ? (
-        <FadeUp index={next()} style={{ marginTop: 16, marginHorizontal: 16, flexDirection: 'row', gap: 8 }}>
+        <FadeUp index={next()} style={{ marginTop: 10, marginHorizontal: 16, flexDirection: 'row', gap: 10 }}>
           <Tile label="Stresstest" sub={`${worst.scenario.name}, ${worst.scenario.when}`} value={pct(worst.result.changePct, 0)} color={c.neg} />
           <Tile label="Kosten" sub={`${num(costs.pctOfTotal, 2, 2)}% van je vermogen`} value={`${money(costs.yearly)}/jr`} color={c.ink} />
         </FadeUp>
       ) : null}
 
-      <FadeUp index={next()} style={{ marginTop: 8 }}>
+      <FadeUp index={next()} style={{ marginTop: 12 }}>
         <CycleCard />
       </FadeUp>
 
-      <FadeUp index={next()} style={{ marginTop: 34 }}>
+      <FadeUp index={next()} style={{ marginTop: 12 }}>
         <SpreadCard />
       </FadeUp>
 
       {alloc ? (
-        <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 22 }}>
+        <FadeUp index={next()} style={{ marginTop: 12 }}>
+          <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <T serif size={22}>Allocatie</T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -224,10 +253,13 @@ export function Overview() {
               </Pressable>
             ))}
           </View>
+          </Card>
         </FadeUp>
       ) : null}
 
-      <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 22 }}>
+      <Group title="Je geld & plan" />
+      <FadeUp index={next()} style={{ marginTop: 10 }}>
+        <Card inner={{ paddingBottom: 8 }}>
         <Heading title="Bronnen" link="Beheren" onLink={() => router.push('/server')} />
         <View style={{ marginTop: 10 }}>
           {sources.map((s) => {
@@ -247,33 +279,34 @@ export function Overview() {
             );
           })}
           {live && !sources.length ? (
-            <T size={13} color={c.muted} style={{ paddingVertical: 12 }}>Nog geen bronnen gekoppeld. Voeg ze toe op je server (zie docs/SERVER.md).</T>
+            <T size={13} color={c.muted} style={{ paddingVertical: 12 }}>Nog geen bronnen gekoppeld. Tik op Beheren om je server te koppelen.</T>
           ) : null}
         </View>
+        </Card>
       </FadeUp>
 
-      <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 16 }}>
-        <Pressy onPress={() => goTab('goals')} style={{ padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <FadeUp index={next()} style={{ marginTop: 12 }}>
+        <Card onPress={() => goTab('goals')} inner={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <Ring frac={firePct} color={c.gold} track={c.line} ink={c.ink} />
           <View style={{ flex: 1, gap: 4 }}>
             <Cap>Financieel vrij</Cap>
             <T serif size={20} style={{ textTransform: 'capitalize' }}>{reachLabel(fireMonths, live ? new Date() : new Date(2026, 9, 1))}</T>
             <T size={12.5} color={c.muted}>Doel {money(profile.fire)} · {money(profile.monthly)} p/m · {num(profile.returnPct, 0, 1)}% rendement</T>
           </View>
-        </Pressy>
+        </Card>
       </FadeUp>
 
       <NetWorthRow positions={positions} outside={outside} />
 
       {/* Box 3 rekent met je vermogen op 1 januari; dat weet de server pas na een jaarwisseling. */}
       {!live ? (
-        <Pressable onPress={() => router.push('/inzichten')} style={{ marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Card onPress={() => router.push('/inzichten')} style={{ marginTop: 12 }} inner={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <T size={14} w={600}>Box 3 · schatting 2026</T>
             <T size={12} color={c.muted} style={{ marginTop: 2 }}>Vermogen 1 jan {money(BOX3.base)} · heffingsvrij {money(BOX3.free)}</T>
           </View>
           <T serif size={18} num>{privacy ? '••••' : `≈ ${money(BOX3.tax)}`}</T>
-        </Pressable>
+        </Card>
       ) : null}
     </ScrollView>
   );
@@ -283,7 +316,7 @@ export function Overview() {
 function Tile({ label, sub, value, color }: { label: string; sub: string; value: string; color: string }) {
   const c = useColors();
   return (
-    <Pressy onPress={() => router.push('/risico')} style={{ flex: 1, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: c.line, gap: 6 }}>
+    <Pressy onPress={() => router.push('/risico')} style={{ flex: 1, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundImage: c.surfaceGrad, gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T size={11} w={600} color={c.goldInk} style={{ letterSpacing: 11 * 0.16, textTransform: 'uppercase' }}>{label}</T>
         <Icon name="chevron_right" size={16} color={c.faint} />
@@ -291,6 +324,17 @@ function Tile({ label, sub, value, color }: { label: string; sub: string; value:
       <T serif size={22} num color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
       <T size={11.5} color={c.muted} numberOfLines={2}>{sub}</T>
     </Pressy>
+  );
+}
+
+/** Rustige tussenkop die het overzicht in drie delen verdeelt. */
+function Group({ title }: { title: string }) {
+  const c = useColors();
+  return (
+    <View style={{ marginTop: 36, marginHorizontal: 24, flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityRole="header">
+      <T size={10.5} w={700} color={c.goldInk} style={{ letterSpacing: 10.5 * 0.22, textTransform: 'uppercase' }}>{title}</T>
+      <View style={{ flex: 1, height: 1, backgroundColor: c.rule }} />
+    </View>
   );
 }
 
@@ -324,7 +368,7 @@ function NetWorthRow({ positions, outside }: { positions: Position[]; outside: O
   const { money } = useMoney();
   const b = balance(positions, outside);
   return (
-    <Pressy onPress={() => router.push('/balans')} style={{ marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Card onPress={() => router.push('/balans')} style={{ marginTop: 12 }} inner={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flex: 1, gap: 4 }}>
         <Cap>Netto vermogen</Cap>
         <T serif size={24} num numberOfLines={1} adjustsFontSizeToFit>{money(b.net)}</T>
@@ -333,6 +377,6 @@ function NetWorthRow({ positions, outside }: { positions: Position[]; outside: O
         </T>
       </View>
       <Icon name="chevron_right" size={18} color={c.faint} />
-    </Pressy>
+    </Card>
   );
 }

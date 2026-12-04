@@ -54,6 +54,9 @@ class Store:
         cols = {row[1] for row in self._conn.execute("PRAGMA table_info(snapshots)")}
         if "invested" not in cols:
             self._conn.execute("ALTER TABLE snapshots ADD COLUMN invested REAL")
+        # Vrij saldo bij je brokers apart, zodat cash niet als belegging meetelt in je rendement.
+        if "broker_cash" not in cols:
+            self._conn.execute("ALTER TABLE snapshots ADD COLUMN broker_cash REAL")
         # Eén verbinding voor alle verzoeken; de app vraagt soms twee dingen tegelijk. Daarom om de beurt.
         self._lock = threading.RLock()
 
@@ -110,21 +113,28 @@ class Store:
         return json.loads(row[0]) if row else default
 
     # Waardeverloop voor de grafiek
-    def add_snapshot(self, total: float, ts: float | None = None, min_gap: float = 600, invested: float | None = None) -> None:
-        """Bewaart het totaal (en het belegde deel) hooguit eens per 10 minuten."""
+    def add_snapshot(self, total: float, ts: float | None = None, min_gap: float = 600, invested: float | None = None,
+                     broker_cash: float | None = None) -> None:
+        """Bewaart het totaal (en het belegde deel, en het vrije saldo bij je brokers) hooguit eens per 10 minuten."""
         ts = ts or time.time()
         last = self._one("SELECT MAX(ts) FROM snapshots")[0]
         if last is not None and ts - last < min_gap:
             return
         with self.tx() as c:
-            c.execute("INSERT OR REPLACE INTO snapshots (ts, total, invested) VALUES (?, ?, ?)", (ts, total, invested))
+            c.execute("INSERT OR REPLACE INTO snapshots (ts, total, invested, broker_cash) VALUES (?, ?, ?, ?)",
+                      (ts, total, invested, broker_cash))
 
     def snapshots(self, since: float) -> list[tuple[float, float]]:
         return self._all("SELECT ts, total FROM snapshots WHERE ts >= ? ORDER BY ts", (since,))
 
     def invested_snapshots(self, since: float) -> list[tuple[float, float]]:
-        """Het belegde deel per meting (alleen metingen waarin dat is bijgehouden)."""
+        """Waarde bij je brokers per meting (alleen metingen waarin dat is bijgehouden)."""
         return self._all("SELECT ts, invested FROM snapshots WHERE ts >= ? AND invested IS NOT NULL ORDER BY ts", (since,))
+
+    def broker_cash_snapshots(self, since: float) -> dict[float, float]:
+        """Vrij saldo bij je brokers per meting (nieuwere metingen)."""
+        rows = self._all("SELECT ts, broker_cash FROM snapshots WHERE ts >= ? AND broker_cash IS NOT NULL", (since,))
+        return {t: v for t, v in rows}
 
     def snapshot_before(self, ts: float) -> tuple[float, float] | None:
         return self._one("SELECT ts, total FROM snapshots WHERE ts < ? ORDER BY ts DESC LIMIT 1", (ts,))
