@@ -2,15 +2,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getItem, KEYS, setItem } from '../lib/storage';
 import { refreshWidgets } from '../widgets/update';
-import { dark, light, type Palette } from '../theme/tokens';
+import { dark, light, prive, type Palette } from '../theme/tokens';
 import type { Filter } from '../lib/portfolio';
 
-export type ThemeName = 'dark' | 'light';
+export type ThemeName = 'prive' | 'dark' | 'light';
+const PALETTES: Record<ThemeName, Palette> = { prive, dark, light };
+export const THEME_NAMES: [ThemeName, string][] = [['prive', 'Privé'], ['dark', 'Donker'], ['light', 'Licht']];
 export type TabName = 'overview' | 'portfolio' | 'goals' | 'activity';
 export type PortfolioView = { group: 'cat' | 'src'; metric: 'dag' | 'tot'; filter: Filter };
 
 type AppState = {
   theme: ThemeName;
+  /** true voor Privé en Donker: lichte tekst op een donkere achtergrond. */
+  isDark: boolean;
   colors: Palette;
   setTheme: (t: ThemeName) => void;
   privacy: boolean;
@@ -27,12 +31,21 @@ type AppState = {
 const Ctx = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeName>('dark');
+  const [theme, setThemeState] = useState<ThemeName>('prive');
   const [privacy, setPrivacy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [tab, setTab] = useState<TabName>('overview');
   const [portfolioView, setView] = useState<PortfolioView>({ group: 'cat', metric: 'dag', filter: 'Alles' });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Thema onthouden tussen keren openen.
+  useEffect(() => {
+    getItem(KEYS.theme).then((v) => v && v in PALETTES && setThemeState(v as ThemeName)).catch(() => {});
+  }, []);
+  const setTheme = useCallback((t: ThemeName) => {
+    setThemeState(t);
+    setItem(KEYS.theme, t).catch(() => {});
+  }, []);
 
   // Privacymodus onthouden; de widgets op je startscherm volgen hem ook.
   useEffect(() => {
@@ -56,10 +69,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => ({
-    theme, colors: theme === 'dark' ? dark : light, setTheme,
+    theme, isDark: theme !== 'light', colors: PALETTES[theme], setTheme,
     privacy, togglePrivacy,
     toast, say, tab, goTab, portfolioView, setPortfolioView,
-  }), [theme, privacy, togglePrivacy, toast, say, tab, goTab, portfolioView, setPortfolioView]);
+  }), [theme, setTheme, privacy, togglePrivacy, toast, say, tab, goTab, portfolioView, setPortfolioView]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

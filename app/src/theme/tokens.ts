@@ -18,6 +18,10 @@ export type Palette = {
   t4: string; t5: string;
   /** Tint van stijgers/dalers in de volglijst (r,g,b). */
   posRgb: string; negRgb: string;
+  /** Lijn van de benchmark (S&P 500) in de grafiek, dunne gouden scheidingslijn, goud voor kleine kopjes. */
+  bench: string; rule: string; goldInk: string;
+  /** Gloed onder de hero-kaart. */
+  heroGlow: string;
 };
 
 export const dark: Palette = {
@@ -39,6 +43,30 @@ export const dark: Palette = {
   t3: '#2C3A31', t3i: '#E3EEE6', t3m: '#A9C2B1',
   t4: '#2A2822', t5: '#3A3224',
   posRgb: '107,196,143', negRgb: '232,130,110',
+  bench: '#8EA2F0', rule: 'rgba(217,188,130,0.22)', goldInk: '#D9BC82', heroGlow: 'rgba(30,50,170,0.85)',
+};
+
+/** Meridian Privé: zwart en goud, de standaard. Goud is hier ook de actiekleur. */
+export const prive: Palette = {
+  bg: '#0C0B08', surface: '#15130E', surface2: '#211E17', surfaceGrad: 'linear-gradient(180deg, #19170F, #13110C)',
+  ink: '#EFE9DC', muted: '#A8A091', faint: '#7A7366', line: 'rgba(239,233,220,0.08)',
+  accent: '#E2C78F', onAccent: '#1A140A', accentSoft: '#3A301C',
+  gold: '#E2C78F', onGold: '#1A140A', goldLine: 'rgba(201,168,106,0.35)',
+  pos: '#7FD1A0', neg: '#F0937F', scrim: 'rgba(0,0,0,0.6)',
+  heroMuted: '#B9B0A0',
+  heroBg: 'radial-gradient(130% 90% at 100% 0%, #2A2416 0%, #17140D 45%, #0C0B08 100%)',
+  heroFrame: 'linear-gradient(135deg, rgba(232,207,154,0.6), rgba(201,168,106,0.08) 38%, rgba(201,168,106,0.06) 62%, rgba(232,207,154,0.45))',
+  heroGloss: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 32%)',
+  btnBg: 'linear-gradient(180deg, #EBD3A0, #C9A86A)',
+  btnShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 12px 24px -12px rgba(201,168,106,0.6)',
+  goldRing: 'inset 0 0 0 1px rgba(201,168,106,0.3)',
+  nav: '#EFE9DC', navIcon: '#7A7366', navOn: '#0C0B08', navOnInk: '#EFE9DC',
+  t1: '#1B2240', t1i: '#FFFFFF', t1m: '#B9C2E6',
+  t2: '#3A3020', t2i: '#F2E6C8', t2m: '#CDBB8E',
+  t3: '#1E2A23', t3i: '#E3EEE6', t3m: '#A9C2B1',
+  t4: '#1A1813', t5: '#2A2418',
+  posRgb: '127,209,160', negRgb: '240,147,127',
+  bench: '#8EA2F0', rule: 'rgba(201,168,106,0.22)', goldInk: '#C9A86A', heroGlow: 'rgba(0,0,0,0.9)',
 };
 
 export const light: Palette = {
@@ -60,6 +88,7 @@ export const light: Palette = {
   t3: '#D6DED6', t3i: '#1E2A22', t3m: '#3E5146',
   t4: '#E6E1D5', t5: '#EDE2CA',
   posRgb: '107,196,143', negRgb: '232,130,110',
+  bench: '#3550C9', rule: 'rgba(138,100,32,0.22)', goldInk: '#8A6420', heroGlow: 'rgba(30,50,170,0.85)',
 };
 
 /** Vaste kleuren op de blauwe hero (gelijk in beide thema's). */
@@ -78,6 +107,7 @@ export const hero = {
 export const font = {
   serif: 'SourceSerif4_400Regular',
   serifMedium: 'SourceSerif4_500Medium',
+  serifItalic: 'SourceSerif4_400Regular_Italic',
   sans: 'Manrope_400Regular',
   sansMedium: 'Manrope_500Medium',
   sansSemi: 'Manrope_600SemiBold',

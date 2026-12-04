@@ -7,7 +7,7 @@ from datetime import datetime
 
 import httpx
 
-from . import config
+from . import config, performance
 from .models import Position, SourceResult, Wallet
 from .sources import manual, okx, rabobank, rabocsv, trading212, trezor
 from .store import Store
@@ -175,7 +175,7 @@ async def build(store: Store, client: httpx.AsyncClient, force: bool = False, wa
 
     complete = all(s["status"] == "ok" for s in sources)
     if complete and positions:
-        store.add_snapshot(total, now)
+        store.add_snapshot(total, now, invested=performance.investable(positions))
         store.prune_snapshots(now)
     before = store.snapshot_before(start_of_day(now))
 

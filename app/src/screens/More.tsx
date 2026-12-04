@@ -8,12 +8,12 @@ import { ScreenIn } from '../components/motion';
 import { T } from '../components/T';
 import { ToggleRow } from '../components/Toggle';
 import { UpdateRow } from '../components/UpdateCard';
-import { Card, IconButton } from '../components/ui';
+import { Card, IconButton, Segmented } from '../components/ui';
 import { ConfirmAuth } from '../components/ConfirmAuth';
 import { disableNotifications, enableNotifications, inExpoGo } from '../lib/alerts';
 import { initials } from '../lib/format';
 import { getItem, KEYS } from '../lib/storage';
-import { useApp, useColors } from '../state/app';
+import { THEME_NAMES, useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import { useLock } from '../state/lock';
 
@@ -25,7 +25,9 @@ const ROWS: [IconName, string, string, string?][] = [
   ['balance', 'Herbalanceren', 'Doel vs. nu', '/herbalanceren'],
   ['payments', 'Inkomen & dividend', 'Ontvangen en verwacht dividend', '/inkomen'],
   ['summarize', 'Rapporten', 'Maand- en jaaroverzicht', '/rapporten'],
+  ['edit_note', 'Jaarbrief', 'Je jaar als aandeelhoudersbrief', '/jaarbrief'],
   ['insights', 'Inzichten & allocatie', 'Klasse, bron, valuta, spreiding, Box 3', '/inzichten'],
+  ['verified', 'Risico & kosten', 'Marktcyclus, stresstest, weerbaarheid, kosten', '/risico'],
   ['account_balance', 'Rabobank-afschrift', 'Saldi bijwerken met een PDF of CSV', '/bank'],
   ['notifications', 'Meldingen', 'Alle meldingen van je server', '/meldingen'],
   ['tune', 'Meldingen instellen', 'Welke meldingen je krijgt', '/meldingen-instellen'],
@@ -116,7 +118,10 @@ export function More() {
         </Card>
 
         <Card style={{ marginTop: 12, marginHorizontal: 16, paddingVertical: 4 }}>
-          <ToggleRow label="Donker thema" sub="Volgt anders het systeem" on={theme === 'dark'} onToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
+            <T size={15} w={600}>Thema</T>
+            <Segmented items={THEME_NAMES} value={theme} onChange={setTheme} />
+          </View>
           <ToggleRow label="Privacymodus" sub="Bedragen verbergen" on={privacy} onToggle={togglePrivacy} />
           <ToggleRow
             label="Meldingen"

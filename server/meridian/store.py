@@ -50,6 +50,10 @@ class Store:
             self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute("PRAGMA busy_timeout=5000")
         self._conn.executescript(SCHEMA)
+        # Oudere databases: kolom voor het belegde deel (voor het tijdgewogen rendement) erbij zetten.
+        cols = {row[1] for row in self._conn.execute("PRAGMA table_info(snapshots)")}
+        if "invested" not in cols:
+            self._conn.execute("ALTER TABLE snapshots ADD COLUMN invested REAL")
         # Eén verbinding voor alle verzoeken; de app vraagt soms twee dingen tegelijk. Daarom om de beurt.
         self._lock = threading.RLock()
 
@@ -106,17 +110,21 @@ class Store:
         return json.loads(row[0]) if row else default
 
     # Waardeverloop voor de grafiek
-    def add_snapshot(self, total: float, ts: float | None = None, min_gap: float = 600) -> None:
-        """Bewaart het totaal hooguit eens per 10 minuten."""
+    def add_snapshot(self, total: float, ts: float | None = None, min_gap: float = 600, invested: float | None = None) -> None:
+        """Bewaart het totaal (en het belegde deel) hooguit eens per 10 minuten."""
         ts = ts or time.time()
         last = self._one("SELECT MAX(ts) FROM snapshots")[0]
         if last is not None and ts - last < min_gap:
             return
         with self.tx() as c:
-            c.execute("INSERT OR REPLACE INTO snapshots VALUES (?, ?)", (ts, total))
+            c.execute("INSERT OR REPLACE INTO snapshots (ts, total, invested) VALUES (?, ?, ?)", (ts, total, invested))
 
     def snapshots(self, since: float) -> list[tuple[float, float]]:
         return self._all("SELECT ts, total FROM snapshots WHERE ts >= ? ORDER BY ts", (since,))
+
+    def invested_snapshots(self, since: float) -> list[tuple[float, float]]:
+        """Het belegde deel per meting (alleen metingen waarin dat is bijgehouden)."""
+        return self._all("SELECT ts, invested FROM snapshots WHERE ts >= ? AND invested IS NOT NULL ORDER BY ts", (since,))
 
     def snapshot_before(self, ts: float) -> tuple[float, float] | None:
         return self._one("SELECT ts, total FROM snapshots WHERE ts < ? ORDER BY ts DESC LIMIT 1", (ts,))

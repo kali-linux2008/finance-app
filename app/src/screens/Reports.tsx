@@ -2,10 +2,11 @@
 // en uitgaf. Uit de metingen van je server en je Rabobank-afschrift.
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeroFrame } from '../components/Hero';
+import { Icon } from '../components/Icon';
 import { ScreenIn } from '../components/motion';
 import { T } from '../components/T';
 import { Card, GoldCaption, IconButton, Segmented } from '../components/ui';
@@ -17,7 +18,8 @@ import { useColors } from '../state/app';
 import { useData } from '../state/data';
 import { hero } from '../theme/tokens';
 
-function sample(year: number): Report {
+/** Voorbeeldjaar (ook gebruikt door de jaarbrief). */
+export function sampleReport(year: number): Report {
   const months = Array.from({ length: 10 }, (_, i) => {
     const start = 52000 + i * 1300;
     return { month: `${year}-${String(i + 1).padStart(2, '0')}`, start, end: start + 1300, inleg: 650, dividend: [4, 11, 70, 0, 4, 78, 11, 5, 70, 0][i], in: 2210, uit: 1250, result: 650 };
@@ -32,7 +34,7 @@ export function Reports() {
   const { live, server } = useData();
   const thisYear = live ? new Date().getFullYear() : 2026;
   const [year, setYear] = useState(thisYear);
-  const [data, setData] = useState<Report | null>(live ? null : sample(thisYear));
+  const [data, setData] = useState<Report | null>(live ? null : sampleReport(thisYear));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -56,7 +58,7 @@ export function Reports() {
 
   const pick = (y: string) => {
     setYear(Number(y));
-    if (!live) setData(sample(Number(y)));
+    if (!live) setData(sampleReport(Number(y)));
   };
 
   return (
@@ -80,7 +82,7 @@ export function Reports() {
             <HeroFrame>
               <T size={11} w={600} color={hero.label} style={{ letterSpacing: 11 * 0.14, textTransform: 'uppercase' }}>{`Jaaroverzicht ${data.year}`}</T>
               <T serif size={36} color={hero.amount} num style={{ marginTop: 8 }}>{data.result != null ? signed(data.result) : '—'}</T>
-              <T size={12} color="#C4CCEF" style={{ marginTop: 4 }}>
+              <T size={12} color={c.heroMuted} style={{ marginTop: 4 }}>
                 {data.result != null
                   ? `Resultaat na inleg${data.resultPct != null ? ` · ${data.resultPct >= 0 ? '+' : '−'}${num(Math.abs(data.resultPct), 1, 1)}%` : ''}`
                   : 'Nog te weinig metingen voor een resultaat'}
@@ -91,6 +93,15 @@ export function Reports() {
                 <Stat label="Ingelegd" value={money(data.inleg)} />
               </View>
             </HeroFrame>
+
+            <Pressable onPress={() => router.push('/jaarbrief')} style={{ marginTop: 12, marginHorizontal: 16, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: c.goldLine, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Icon name="edit_note" size={22} color={c.gold} />
+              <View style={{ flex: 1 }}>
+                <T size={14} w={700}>Lees je jaarbrief</T>
+                <T size={12} color={c.muted}>Je jaar als aandeelhoudersbrief</T>
+              </View>
+              <Icon name="chevron_right" size={18} color={c.faint} />
+            </Pressable>
 
             <Card style={{ marginTop: 14, marginHorizontal: 16, padding: 16, gap: 8 }}>
               <Line k="Dividend ontvangen" v={money(data.dividend, true)} />
@@ -130,9 +141,10 @@ export function Reports() {
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
+  const c = useColors();
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <T size={11} color="#C4CCEF">{label}</T>
+      <T size={11} color={c.heroMuted}>{label}</T>
       <T size={14} w={600} num color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit style={{ marginTop: 2 }}>{value}</T>
     </View>
   );

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Easing, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getOhlc, getTradeQuote, placeOrder, type OrderResult } from '../lib/api';
+import { adviceFor, coachFor, REASONS, type Reason } from '../lib/coach';
 import { currencyPrefix, num } from '../lib/format';
 import { PIN_LENGTH, pressKey } from '../lib/pin';
 import {
@@ -22,7 +23,7 @@ import { Icon } from './Icon';
 import { T } from './T';
 import { TickerBox } from './ui';
 
-type Step = 'pick' | 'form' | 'confirm' | 'auth' | 'sending' | 'done' | 'failed';
+type Step = 'pick' | 'form' | 'coach' | 'confirm' | 'auth' | 'sending' | 'done' | 'failed';
 
 const AMOUNT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
 const PIN_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'backspace'];
@@ -41,7 +42,7 @@ export function TradeSheet() {
 function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { live, server, positions } = useData();
+  const { live, server, positions, total, profile } = useData();
   const { biometricAvailable, biometricEnabled, confirmBiometric, verifyPin } = useLock();
   const bio = biometricAvailable && biometricEnabled;
 
@@ -58,6 +59,9 @@ function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }
   const [pin, setPin] = useState('');
   const [pinMsg, setPinMsg] = useState<string | null>(null);
   const reqId = useRef<string | null>(null);
+  // Gedragscoach: gekozen reden bij verkopen en de bedenktijd die daarbij hoort.
+  const [reason, setReason] = useState<Reason | null>(null);
+  const [waitLeft, setWaitLeft] = useState(0);
 
   // In- en uitschuiven
   const [k] = useState(() => new Animated.Value(0));
@@ -107,6 +111,22 @@ function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }
   const blocked = !quote || !!quoteError || !quote.connected;
   const ok = !!est && !est.error && !blocked;
   const isBuy = side === 'kopen';
+  const coach = pos && amt > 0 ? coachFor({ side, pos, amount: amt, total }) : null;
+  const bufferSaved = positions.filter((p) => p.cat === 'cash').reduce((a, p) => a + p.value, 0);
+  const advice = coach?.needReason && reason ? adviceFor(reason, { crypto: pos?.cat === 'cr', bufferSaved, bufferTarget: profile.buffer }) : null;
+  const hasCoach = !!coach;
+  const pickReason = (r: Reason) => {
+    tap();
+    setReason(r);
+    const a = adviceFor(r, { crypto: pos?.cat === 'cr', bufferSaved, bufferTarget: profile.buffer });
+    setWaitLeft(a.waitSec);
+  };
+  // Aftellen van de bedenktijd, per seconde.
+  useEffect(() => {
+    if (step !== 'coach' || waitLeft <= 0) return;
+    const t = setTimeout(() => setWaitLeft((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [step, waitLeft]);
   const fmtPrice = (x: number) => currencyPrefix(quote?.cur ?? pos?.cur ?? 'EUR') + num(x, 2);
 
   const back = useCallback(() => {
@@ -114,10 +134,11 @@ function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }
       setPinMode(false);
       setPin('');
       setStep('confirm');
-    } else if (step === 'confirm') setStep('form');
+    } else if (step === 'confirm') setStep(hasCoach ? 'coach' : 'form');
+    else if (step === 'coach') setStep('form');
     else if (step === 'form' && !target.posId) setStep('pick');
     else if (step !== 'sending') close();
-  }, [step, target.posId, close]);
+  }, [step, target.posId, close, hasCoach]);
 
   // Android-terugknop: een stap terug in plaats van de app verlaten.
   useEffect(() => {
@@ -304,9 +325,71 @@ function Sheet({ target, onClose }: { target: TradeTarget; onClose: () => void }
                     <T size={12} num color={c.muted}>{isBuy ? 'Totaal ' : 'Je ontvangt '}{euro(est.total)}</T>
                   </View>
                 ) : null}
-                <Pressable onPress={() => ok && setStep('confirm')} style={{ height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', ...(ok ? { backgroundImage: c.btnBg, boxShadow: c.btnShadow } : { backgroundColor: c.surface2 }) }}>
+                <Pressable onPress={() => ok && setStep(coach ? 'coach' : 'confirm')} style={{ height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', ...(ok ? { backgroundImage: c.btnBg, boxShadow: c.btnShadow } : { backgroundColor: c.surface2 }) }}>
                   <T size={15} w={700} color={ok ? c.onAccent : c.faint}>Controleren</T>
                 </Pressable>
+              </View>
+            </>
+          ) : null}
+
+          {step === 'coach' && pos && coach ? (
+            <>
+              <Header title="Even nadenken" onBack={back} />
+              <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                  <View style={{ width: 18, height: 1, backgroundColor: c.goldInk }} />
+                  <T size={10.5} w={600} color={c.goldInk} style={{ letterSpacing: 10.5 * 0.2, textTransform: 'uppercase' }}>Gedragscoach</T>
+                </View>
+                <T serif size={24} lh={1.25} style={{ marginTop: 12 }}>{coach.title}</T>
+                {coach.lines.map((l) => (
+                  <T key={l} size={14} lh={1.5} color={c.muted} style={{ marginTop: 8 }}>{l}</T>
+                ))}
+
+                {coach.needReason ? (
+                  <View accessibilityRole="radiogroup" style={{ marginTop: 18, gap: 8 }}>
+                    {REASONS.map(([r, label]) => {
+                      const on = reason === r;
+                      return (
+                        <Pressable key={r} onPress={() => pickReason(r)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: on ? c.gold : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }}>
+                          <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.gold : c.faint, alignItems: 'center', justifyContent: 'center' }}>
+                            {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.gold }} /> : null}
+                          </View>
+                          <T size={14} w={on ? 700 : 500} style={{ flex: 1 }}>{label}</T>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {advice ? (
+                  <View style={{ marginTop: 16, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: advice.tone === 'stop' ? c.neg : advice.tone === 'think' ? c.goldLine : c.line, backgroundImage: c.surfaceGrad }}>
+                    <T serif italic size={16} lh={1.5}>{advice.text}</T>
+                  </View>
+                ) : null}
+              </ScrollView>
+
+              <View style={{ paddingTop: 14, paddingHorizontal: 16, gap: 8 }}>
+                {advice?.tone === 'stop' ? (
+                  <>
+                    <Pressable onPress={close} style={{ height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundImage: c.btnBg, boxShadow: c.btnShadow }}>
+                      <T size={15} w={700} color={c.onAccent}>Laten staan</T>
+                    </Pressable>
+                    <Pressable disabled={waitLeft > 0} onPress={() => setStep('confirm')} style={{ height: 48, alignItems: 'center', justifyContent: 'center' }}>
+                      <T size={14} w={600} num color={waitLeft > 0 ? c.faint : c.muted}>{waitLeft > 0 ? `Toch verkopen kan over ${waitLeft} s` : 'Toch verkopen'}</T>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <Pressable disabled={coach.needReason && !reason} onPress={() => setStep('confirm')}
+                      style={{ height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', ...(coach.needReason && !reason ? { backgroundColor: c.surface2 } : { backgroundImage: c.btnBg, boxShadow: c.btnShadow }) }}>
+                      <T size={15} w={700} color={coach.needReason && !reason ? c.faint : c.onAccent}>{coach.needReason && !reason ? 'Kies eerst een reden' : 'Doorgaan'}</T>
+                    </Pressable>
+                    <Pressable onPress={() => setStep('form')} style={{ height: 48, alignItems: 'center', justifyContent: 'center' }}>
+                      <T size={14} w={600} color={c.muted}>Order aanpassen</T>
+                    </Pressable>
+                  </>
+                )}
               </View>
             </>
           ) : null}
