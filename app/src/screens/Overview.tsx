@@ -142,7 +142,8 @@ export function Overview() {
       </View>
 
       {invest.length ? (
-        <RNScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.rule }} contentContainerStyle={{ gap: 22, paddingHorizontal: 22, paddingVertical: 10 }}>
+        <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.rule }}>
+        <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22, paddingHorizontal: 22, paddingVertical: 10 }}>
           {invest.slice(0, 8).map((p) => {
             const d = dayPct(p);
             return (
@@ -154,6 +155,10 @@ export function Overview() {
             );
           })}
         </RNScrollView>
+          {/* Koersen lopen zacht weg aan de randen. */}
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 22, backgroundImage: `linear-gradient(90deg, ${c.bg}, ${c.bg}00)` }} />
+          <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 40, backgroundImage: `linear-gradient(270deg, ${c.bg}, ${c.bg}00)` }} />
+        </View>
       ) : null}
 
       <View style={{ marginTop: 12 }}>
@@ -164,7 +169,8 @@ export function Overview() {
         <PriveHero />
       </FadeUp>
 
-      <FadeUp index={next()} style={{ marginTop: 20 }}>
+      <Group title="Beleggen" />
+      <FadeUp index={next()} style={{ marginTop: 10 }}>
         <InvestCard />
       </FadeUp>
 
@@ -188,7 +194,7 @@ export function Overview() {
       </FadeUp>
 
       {brief ? (
-        <FadeUp index={next()} style={{ marginTop: 28 }}>
+        <FadeUp index={next()} style={{ marginTop: 12 }}>
           <Card gold inner={{ paddingTop: 22 }}>
           <Cap>{`Jouw briefing · ${new Date().getDate()} ${['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][new Date().getMonth()]}`}</Cap>
           <T serif italic size={19} lh={1.45} style={{ marginTop: 14 }}>{brief.headline}</T>
@@ -207,8 +213,9 @@ export function Overview() {
         </FadeUp>
       ) : null}
 
+      <Group title="Risico & spreiding" />
       {worst ? (
-        <FadeUp index={next()} style={{ marginTop: 12, marginHorizontal: 16, flexDirection: 'row', gap: 10 }}>
+        <FadeUp index={next()} style={{ marginTop: 10, marginHorizontal: 16, flexDirection: 'row', gap: 10 }}>
           <Tile label="Stresstest" sub={`${worst.scenario.name}, ${worst.scenario.when}`} value={pct(worst.result.changePct, 0)} color={c.neg} />
           <Tile label="Kosten" sub={`${num(costs.pctOfTotal, 2, 2)}% van je vermogen`} value={`${money(costs.yearly)}/jr`} color={c.ink} />
         </FadeUp>
@@ -250,7 +257,8 @@ export function Overview() {
         </FadeUp>
       ) : null}
 
-      <FadeUp index={next()} style={{ marginTop: 12 }}>
+      <Group title="Je geld & plan" />
+      <FadeUp index={next()} style={{ marginTop: 10 }}>
         <Card inner={{ paddingBottom: 8 }}>
         <Heading title="Bronnen" link="Beheren" onLink={() => router.push('/server')} />
         <View style={{ marginTop: 10 }}>
@@ -316,6 +324,17 @@ function Tile({ label, sub, value, color }: { label: string; sub: string; value:
       <T serif size={22} num color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
       <T size={11.5} color={c.muted} numberOfLines={2}>{sub}</T>
     </Pressy>
+  );
+}
+
+/** Rustige tussenkop die het overzicht in drie delen verdeelt. */
+function Group({ title }: { title: string }) {
+  const c = useColors();
+  return (
+    <View style={{ marginTop: 36, marginHorizontal: 24, flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityRole="header">
+      <T size={10.5} w={700} color={c.goldInk} style={{ letterSpacing: 10.5 * 0.22, textTransform: 'uppercase' }}>{title}</T>
+      <View style={{ flex: 1, height: 1, backgroundColor: c.rule }} />
+    </View>
   );
 }
 

@@ -17,7 +17,9 @@ import { T } from './T';
 
 const PERIODS: [Period, string][] = [['1M', '1M'], ['1J', '1J'], ['Alles', 'Max']];
 
-type Data = { inv: number[]; sp: number[]; labels: string[] };
+type Data = { inv: number[]; sp: number[]; labels: string[]; annual: number | null; years: number };
+
+const YEAR_MS = 365.25 * 864e5;
 
 function useInvestData(period: Period): Data | null {
   const { live, server, asOf } = useData();
@@ -35,6 +37,7 @@ function useInvestData(period: Period): Data | null {
             inv: p.points.map((x) => x.v),
             sp: p.bench.length === p.points.length ? p.bench.map((x) => x.v) : [],
             labels: p.points.map((x) => PER[period].label(new Date(x.t * 1000))),
+            annual: p.annual, years: p.years,
           } : null,
         });
       })
@@ -43,7 +46,12 @@ function useInvestData(period: Period): Data | null {
       gone = true;
     };
   }, [live, server, period, asOf]);
-  if (!live) return investSeries(period);
+  if (!live) {
+    const s = investSeries(period);
+    const years = ((PER[period].n - 1) * PER[period].step) / YEAR_MS;
+    const growth = s.inv[s.inv.length - 1] / s.inv[0];
+    return { ...s, years, annual: years >= 0.5 ? (growth ** (1 / years) - 1) * 100 : null };
+  }
   return got?.period === period ? got.d : null;
 }
 
@@ -110,6 +118,17 @@ export function InvestCard() {
         <Stat label="S&P 500" value={bench != null ? signedPct(bench) : '—'} color={c.bench} divider />
         <Stat label={diff == null ? 'Verschil' : diff >= 0 ? 'Voorsprong' : 'Achterstand'} value={diff != null ? `${diff >= 0 ? '+' : MINUS}${num(Math.abs(diff), 1, 1)} pp` : '—'} color={c.gold} divider />
       </View>
+
+      {/* Over meerdere jaren zegt het gemiddelde per jaar meer dan het totaal. */}
+      {d && i == null && d.annual != null && d.years >= 1 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6, marginTop: 12 }}>
+          <T size={12.5} color={c.muted}>Gemiddeld per jaar over {num(d.years, 0, 1)} jaar:</T>
+          <T size={12.5} w={700} num color={d.annual >= 0 ? c.pos : c.neg}>{signedPct(d.annual)}</T>
+          {hasBench ? (
+            <T size={12.5} num color={c.muted}>· S&amp;P 500 {signedPct(((d.sp[d.sp.length - 1] / d.sp[0]) ** (1 / d.years) - 1) * 100)}</T>
+          ) : null}
+        </View>
+      ) : null}
 
       {d && d.inv.length > 1 ? (
         <View style={{ marginTop: 16 }}>

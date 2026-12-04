@@ -23,7 +23,8 @@ export function SpreadCard() {
   if (!s) return null;
 
   const tone = (l: SpreadLevel) => (l === 'goed' ? c.pos : l === 'redelijk' ? c.gold : c.neg);
-  const palette = [c.gold, c.bench, c.pos, c.goldInk, c.muted, c.neg];
+  // Rustige reeks van goud naar blauw: rood en groen betekenen elders winst of verlies.
+  const palette = [c.gold, c.bench, c.goldInk, '#5D73C8', '#8C7A55', '#3C4C8C'];
   const shown = s.slices.slice(0, 5);
   const restPct = s.slices.slice(5).reduce((a, x) => a + x.pct, 0);
 
