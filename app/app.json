@@ -110,6 +110,30 @@
               "previewImage": "./assets/widgets/smal.png",
               "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "MeridianRij",
+              "label": "Meridian \u00b7 alles op een rij",
+              "description": "Netto vermogen, belegd, deze maand en de volgende afschrijving",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widgets/rij.png",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "MeridianMarkt",
+              "label": "Meridian \u00b7 marktcyclus",
+              "description": "Waar de S&P 500 en Bitcoin staan tussen angst en euforie",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widgets/markt.png",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
             }
           ]
         }
