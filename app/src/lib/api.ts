@@ -77,6 +77,19 @@ export const getPortfolio = (cfg: ServerConfig, refresh = false) =>
 export const getHistory = async (cfg: ServerConfig, period: Period) =>
   (await request<{ points: Point[] }>(`${cfg.url}/api/history?period=${period}`, auth(cfg))).points;
 
+/** Tijdgewogen rendement (index, start 100) zonder je inleg, met de S&P 500 in euro ernaast. */
+export type Performance = {
+  points: Point[]; bench: Point[]; twr: number | null; annual: number | null; years: number;
+  benchName: string; benchTwr: number | null;
+};
+export const getPerformance = (cfg: ServerConfig, period: Period) =>
+  request<Performance>(`${cfg.url}/api/prestatie?period=${period}`, auth(cfg), 20000);
+
+/** Hoe ver een markt onder zijn top staat (cyclus-thermometer). */
+export type Market = { id: 'spx' | 'btc'; name: string; price: number; ath: number; athT: number; drawdown: number; change1y: number | null };
+export const getCycle = async (cfg: ServerConfig) =>
+  (await request<{ markets: Market[] }>(`${cfg.url}/api/cyclus`, auth(cfg), 20000)).markets;
+
 export const getCandles = async (cfg: ServerConfig, ccy: string, period: Period) =>
   (await request<{ points: Point[] }>(`${cfg.url}/api/candles/${encodeURIComponent(ccy)}?period=${period}`, auth(cfg), 20000)).points;
 

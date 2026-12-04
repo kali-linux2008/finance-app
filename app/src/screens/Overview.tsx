@@ -6,6 +6,7 @@ import { Pressable, RefreshControl, ScrollView as RNScrollView, View } from 'rea
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { CycleCard } from '../components/CycleCard';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, greeting } from '../components/LiveStatus';
 import { FadeUp } from '../components/motion';
@@ -14,7 +15,7 @@ import { T } from '../components/T';
 import { UpdateBanner } from '../components/UpdateCard';
 import { IconButton } from '../components/ui';
 import { BOX3, TARGETS, type Category, type Outside, type Position } from '../data/sample';
-import { getHistory, getRebalance } from '../lib/api';
+import { getPerformance, getRebalance } from '../lib/api';
 import { initials, MINUS, num, pct, share } from '../lib/format';
 import { monthsToTarget, reachLabel } from '../lib/goals';
 import { allocationVsTarget, briefing, metrics, type Metrics } from '../lib/metrics';
@@ -28,19 +29,19 @@ import type { Palette } from '../theme/tokens';
 
 const YEAR_S = 365.25 * 86400;
 
-/** Kerncijfers over het afgelopen jaar: voorbeeldreeks, of het verloop dat je server bijhoudt. */
+/** Kerncijfers over het afgelopen jaar: voorbeeldreeks, of het tijdgewogen verloop (zonder inleg) van je server. */
 function useYearMetrics(): Metrics | null {
   const { live, server, asOf } = useData();
   const [m, setM] = useState<Metrics | null>(null);
   useEffect(() => {
     if (!live || !server) return;
     let gone = false;
-    getHistory(server, '1J')
-      .then((pts) => {
+    getPerformance(server, '1J')
+      .then(({ points, bench }) => {
         if (gone) return;
-        const span = pts.length > 1 ? (pts[pts.length - 1].t - pts[0].t) / YEAR_S : 0;
+        const span = points.length > 1 ? (points[points.length - 1].t - points[0].t) / YEAR_S : 0;
         // Minder dan een maand verloop zegt nog niets over risico.
-        setM(span >= 30 / 365 ? metrics(pts.map((p) => p.v), [], (pts.length - 1) / span) : null);
+        setM(span >= 30 / 365 ? metrics(points.map((p) => p.v), bench.map((p) => p.v), (points.length - 1) / span) : null);
       })
       .catch(() => !gone && setM(null));
     return () => {
@@ -158,7 +159,7 @@ export function Overview() {
           </View>
         ))}
       </FadeUp>
-      {live && m ? <T size={11} color={c.faint} style={{ marginTop: 8, marginHorizontal: 22 }}>Berekend uit het verloop van je vermogen; stortingen tellen mee.</T> : null}
+      {live && m ? <T size={11} color={c.faint} style={{ marginTop: 8, marginHorizontal: 22 }}>Tijdgewogen over je beleggingen: je inleg telt niet mee als rendement.</T> : null}
 
       {brief ? (
         <FadeUp index={next()} style={{ marginTop: 30, marginHorizontal: 16, padding: 20, paddingTop: 22, borderRadius: 4, borderWidth: 1, borderColor: c.goldLine, backgroundImage: c.surfaceGrad }}>
@@ -184,6 +185,10 @@ export function Overview() {
           <Tile label="Kosten" sub={`${num(costs.pctOfTotal, 2, 2)}% van je vermogen`} value={`${money(costs.yearly)}/jr`} color={c.ink} />
         </FadeUp>
       ) : null}
+
+      <FadeUp index={next()} style={{ marginTop: 8 }}>
+        <CycleCard />
+      </FadeUp>
 
       {invest.length ? (
         <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 22 }}>

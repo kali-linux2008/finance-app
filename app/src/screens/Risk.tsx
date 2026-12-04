@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView as RNScrollView, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CycleCard } from '../components/CycleCard';
 import { FadeUp, ScreenIn } from '../components/motion';
 import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
@@ -50,11 +51,16 @@ export function Risk() {
     <ScreenIn style={{ backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: 4, height: 56 }}>
         <IconButton name="arrow_back" size={24} label="Terug" onPress={() => router.back()} />
-        <T size={16} w={700} style={{ marginLeft: 4 }}>Risico & kosten</T>
+        <T size={16} w={700} style={{ marginLeft: 4 }}>Risico, cyclus & kosten</T>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 32 + insets.bottom }} showsVerticalScrollIndicator={false}>
+        {/* ---------- Marktcyclus ---------- */}
+        <View style={{ paddingTop: 14 }}>
+          <CycleCard full />
+        </View>
+
         {/* ---------- Stresstest ---------- */}
-        <View style={{ paddingHorizontal: 22, paddingTop: 14 }}>
+        <View style={{ paddingHorizontal: 22, paddingTop: 36 }}>
           <Cap>Stresstest</Cap>
           <T serif italic size={19} lh={1.45} style={{ marginTop: 12 }}>
             Niemand weet wanneer de volgende crash komt. Wel wat hij met jouw vermogen doet.

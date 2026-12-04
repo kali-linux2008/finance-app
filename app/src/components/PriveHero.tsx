@@ -1,8 +1,9 @@
 // Hero van Meridian Privé: groot, dun bedrag zonder kaart, gouden grafiek met de S&P 500 als
 // stippellijn, en hoeveel je voor of achter ligt op de markt. Sleep over de grafiek voor een moment.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Line as SvgLine } from 'react-native-svg';
+import { getPerformance } from '../lib/api';
 import { MINUS, num, pct, signedEur } from '../lib/format';
 import { totalReturn } from '../lib/metrics';
 import { PER, PERIODS, type Period } from '../lib/series';
@@ -30,7 +31,7 @@ export function Cap({ children, color }: { children: string; color?: string }) {
 export function PriveHero() {
   const c = useColors();
   const { privacy } = useApp();
-  const { total, dayChange, live } = useData();
+  const { total, dayChange, live, server, asOf } = useData();
   const [period, setPeriod] = useState<Period>('1J');
   const [scrub, setScrub] = useState<number | null>(null);
   const anim = useCountUp();
@@ -48,7 +49,19 @@ export function PriveHero() {
   const word = i != null ? `op ${series.labels[i]}` : start != null ? PER[period].word : 'vandaag';
   const ret = hasChart ? totalReturn(series.pf.slice(0, (i ?? series.pf.length - 1) + 1)) : null;
   const benchRet = hasBench ? totalReturn(series.sp.slice(0, (i ?? series.sp.length - 1) + 1)) : null;
-  const alpha = ret != null && benchRet != null ? ret - benchRet : null;
+  // Echte data: tijdgewogen rendement (zonder inleg) tegenover de S&P 500, van je server.
+  const [liveAlpha, setLiveAlpha] = useState<{ period: Period; v: number | null } | null>(null);
+  useEffect(() => {
+    if (!live || !server) return;
+    let gone = false;
+    getPerformance(server, period)
+      .then((p) => !gone && setLiveAlpha({ period, v: p.twr != null && p.benchTwr != null ? p.twr - p.benchTwr : null }))
+      .catch(() => !gone && setLiveAlpha({ period, v: null }));
+    return () => {
+      gone = true;
+    };
+  }, [live, server, period, asOf]);
+  const alpha = live ? (i == null && liveAlpha?.period === period ? liveAlpha.v : null) : ret != null && benchRet != null ? ret - benchRet : null;
 
   const lines = useMemo(() => [
     { arr: series.pf, show: true, stroke: c.gold, width: 1.8 },
