@@ -23,9 +23,15 @@ export function lockoutEnds(failures: number, lastFailureAt: number): number {
   return lastFailureAt + Math.min(BASE_WAIT_MS * 2 ** (round - 1), MAX_WAIT_MS);
 }
 
-/** Resterende wachttijd in ms (0 = je mag weer proberen). */
+/**
+ * Resterende wachttijd in ms (0 = je mag weer proberen). Zet iemand de klok van de telefoon
+ * terug om de wachttijd over te slaan, dan begint de wachttijd gewoon opnieuw.
+ */
 export function lockoutRemaining(failures: number, lastFailureAt: number, now: number): number {
-  return Math.max(0, lockoutEnds(failures, lastFailureAt) - now);
+  const ends = lockoutEnds(failures, lastFailureAt);
+  if (!ends) return 0;
+  if (now < lastFailureAt) return ends - lastFailureAt;
+  return Math.max(0, ends - now);
 }
 
 /** Te simpele codes zoals 11111 of 12345 weigeren we bij het instellen. */
@@ -41,6 +47,14 @@ export const pinRecord = (salt: string, hash: string) => `${salt}:${hash}`;
 export function parsePinRecord(rec: string): { salt: string; hash: string } | null {
   const [salt, hash] = rec.split(':');
   return salt && hash ? { salt, hash } : null;
+}
+
+/** Vergelijkt zonder vroeg te stoppen, zodat de rekentijd niets verraadt over de juiste code. */
+export function sameHash(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
 }
 
 /** Na zo lang op de achtergrond vraagt de app opnieuw om je pincode. */

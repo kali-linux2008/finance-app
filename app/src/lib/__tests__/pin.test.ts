@@ -1,4 +1,5 @@
-import { isTooSimple, lockoutEnds, lockoutRemaining, parsePinRecord, pinRecord, pressKey } from '../pin';
+import {
+  sameHash, isTooSimple, lockoutEnds, lockoutRemaining, parsePinRecord, pinRecord, pressKey } from '../pin';
 
 describe('pincode invoeren', () => {
   it('voegt cijfers toe tot 5 en wist het laatste', () => {
@@ -39,5 +40,17 @@ describe('pincode kiezen', () => {
   it('bewaart zout en hash samen', () => {
     expect(parsePinRecord(pinRecord('ab', 'cd'))).toEqual({ salt: 'ab', hash: 'cd' });
     expect(parsePinRecord('kapot')).toBeNull();
+  });
+
+  it('vergelijkt hashes zonder vroeg te stoppen', () => {
+    expect(sameHash('abc', 'abc')).toBe(true);
+    expect(sameHash('abc', 'abd')).toBe(false);
+    expect(sameHash('abc', 'ab')).toBe(false);
+  });
+
+  it('klok terugzetten slaat de wachttijd niet over', () => {
+    const at = 1_000_000;
+    expect(lockoutRemaining(5, at, at + 10_000)).toBe(20_000);
+    expect(lockoutRemaining(5, at, at - 3_600_000)).toBe(30_000);
   });
 });

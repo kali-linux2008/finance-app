@@ -277,6 +277,12 @@ export const saveProfile = (cfg: ServerConfig, change: Partial<UserProfile>) =>
   request<UserProfile>(`${cfg.url}/api/profiel`, { ...post(cfg, change), method: 'PUT' });
 
 // Bank: per maand waar je geld heen ging, en de transacties van één maand.
+// Gekoppelde telefoons: bekijken en er één ontkoppelen (bijv. als je telefoon kwijt is).
+export type Device = { id: string; name: string; created: number; lastSeen: number | null; current: boolean };
+export const getDevices = (cfg: ServerConfig) => request<{ devices: Device[] }>(`${cfg.url}/api/apparaten`, auth(cfg));
+export const removeDevice = (cfg: ServerConfig, id: string) =>
+  request<{ devices: Device[] }>(`${cfg.url}/api/apparaten/${encodeURIComponent(id)}`, { ...auth(cfg), method: 'DELETE' });
+
 export type BankCategory = 't212' | 'okx' | 'abo' | 'eigen' | 'in' | 'uit';
 export type BankMonth = { month: string } & Record<BankCategory, number>;
 export type BankSummary = {

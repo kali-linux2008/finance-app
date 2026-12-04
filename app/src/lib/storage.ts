@@ -32,4 +32,5 @@ export const KEYS = {
   profile: 'meridian.profile',
   welcomed: 'meridian.welcomed',
   theme: 'meridian.theme',
+  secureScreen: 'meridian.secureScreen',
 };

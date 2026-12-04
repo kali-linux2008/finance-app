@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
-import { lockoutEnds, lockoutRemaining, parsePinRecord, pinRecord, RELOCK_AFTER_MS } from '../lib/pin';
+import { lockoutEnds, lockoutRemaining, parsePinRecord, pinRecord, RELOCK_AFTER_MS, sameHash } from '../lib/pin';
 import { deleteItem, getItem, KEYS, setItem } from '../lib/storage';
 
 /**
@@ -100,7 +100,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const verifyPin = useCallback(async (pin: string): Promise<PinResult> => {
     if (lockoutRemaining(failures.n, failures.at, Date.now()) > 0) return 'wait';
     const rec = parsePinRecord((await getItem(KEYS.pin)) ?? '');
-    if (rec && (await hash(rec.salt, pin)) === rec.hash) {
+    if (rec && sameHash(await hash(rec.salt, pin), rec.hash)) {
       saveFailures({ n: 0, at: 0 });
       return 'ok';
     }
