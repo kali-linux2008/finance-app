@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { EURO, eur, num, pct, share, signedEur } from '../lib/format';
 import { PER, PERIODS, type Period } from '../lib/series';
+import { wealth } from '../lib/wealth';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import { hero } from '../theme/tokens';
@@ -30,6 +31,7 @@ export function Cap({ children, color }: { children: string; color?: string }) {
 /** Kleuren van de verdeling op de blauwe kaart. */
 const PART = { invest: hero.amount, bank: '#8EA2F0', other: '#7FD1A0' };
 
+
 export function PriveHero() {
   const c = useColors();
   const { privacy } = useApp();
@@ -50,15 +52,13 @@ export function PriveHero() {
   const word = i != null ? 't.o.v. start' : start != null ? PER[period].word : 'vandaag';
   const dayPct = dayChange != null && total - dayChange > 0 ? (dayChange / (total - dayChange)) * 100 : null;
 
-  // Waar je vermogen zit: belegd (aandelen, ETF's, crypto), bank en spaargeld, en de rest (goud).
-  const sum = (test: (cat: string) => boolean) => positions.filter((p) => test(p.cat)).reduce((s, p) => s + p.value, 0);
-  const invest = sum((k) => k === 'eq' || k === 'cr');
-  const bank = sum((k) => k === 'cash');
-  const other = Math.max(total - invest - bank, 0);
+  // Waar je vermogen zit. Beleggen en cash zijn echt iets anders: belegd geld beweegt met de markt,
+  // cash (bank, sparen en vrij saldo bij je broker) niet.
+  const w = wealth(positions);
   const parts = [
-    { key: 'invest', label: 'Belegd', value: invest, color: PART.invest },
-    { key: 'bank', label: 'Bank & sparen', value: bank, color: PART.bank },
-    { key: 'other', label: 'Goud & overig', value: other, color: PART.other },
+    { key: 'invest', label: 'Belegd', value: w.invested, color: PART.invest },
+    { key: 'cash', label: 'Cash', value: w.cash, color: PART.bank },
+    { key: 'other', label: 'Goud & overig', value: w.other, color: PART.other },
   ].filter((p) => p.value > 0.5);
 
   const lines = useMemo(() => [{ arr: series.pf, show: true, stroke: '#FFFFFF', width: 2 }], [series]);
@@ -137,7 +137,7 @@ export function PriveHero() {
       </View>
 
       {/* Waar je geld zit: één balk, met daaronder de bedragen. */}
-      {total > 0 && parts.length > 1 ? (
+      {w.total > 0 && parts.length > 1 ? (
         <View style={{ marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(217,188,130,0.18)' }}>
           <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', gap: 2 }} accessibilityLabel="Verdeling van je vermogen">
             {parts.map((p, k) => (
@@ -154,10 +154,18 @@ export function PriveHero() {
                   <T size={11} color={c.heroMuted} numberOfLines={1}>{p.label}</T>
                 </View>
                 <T size={14} w={700} num color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>{hide(eur(p.value))}</T>
-                <T size={11} num color={c.heroMuted}>{share((p.value / total) * 100)}</T>
+                <T size={11} num color={c.heroMuted}>{share((p.value / w.total) * 100)}</T>
               </View>
             ))}
           </View>
+          {w.brokerCash > 1 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.22)' }}>
+              <Icon name="savings" size={16} color={PART.bank} />
+              <T size={12} lh={1.4} color={c.heroMuted} style={{ flex: 1 }}>
+                Waarvan <T size={12} w={700} num color="#FFFFFF">{hide(eur(w.brokerCash))}</T> vrij bij je broker: nog niet belegd.
+              </T>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </HeroFrame>

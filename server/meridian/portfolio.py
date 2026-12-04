@@ -175,7 +175,7 @@ async def build(store: Store, client: httpx.AsyncClient, force: bool = False, wa
 
     complete = all(s["status"] == "ok" for s in sources)
     if complete and positions:
-        store.add_snapshot(total, now, invested=performance.investable(positions))
+        store.add_snapshot(total, now, invested=performance.investable(positions), broker_cash=performance.broker_cash(positions))
         store.prune_snapshots(now)
     before = store.snapshot_before(start_of_day(now))
 

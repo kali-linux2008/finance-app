@@ -1,11 +1,12 @@
 // Beleggingen tegenover de S&P 500: alleen aandelen, ETF's en crypto, gemeten zonder je inleg.
-// Je bankgeld en spaargeld doen hier bewust niet mee: daar geef je van uit, dat is geen belegging.
+// Cash doet hier bewust niet mee, ook niet het vrije saldo bij je broker: dat is (nog) geen belegging.
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { getPerformance } from '../lib/api';
 import { MINUS, num } from '../lib/format';
 import { totalReturn } from '../lib/metrics';
 import { investSeries, PER, type Period } from '../lib/series';
+import { wealth } from '../lib/wealth';
 import { useMoney } from '../hooks/useMoney';
 import { useColors } from '../state/app';
 import { useData } from '../state/data';
@@ -57,6 +58,7 @@ export function InvestCard() {
   const d = useInvestData(period);
 
   const mine = positions.filter((p) => p.cat === 'eq' || p.cat === 'cr');
+  const { brokerCash } = wealth(positions);
   const value = mine.reduce((s, p) => s + p.value, 0);
   // Winst op wat je erin stopte, alleen over posities waarvan de aankoopprijs bekend is.
   const known = mine.filter((p) => p.cost);
@@ -97,6 +99,12 @@ export function InvestCard() {
         {gain != null ? <T size={12.5} w={700} num color={gain >= 0 ? c.pos : c.neg}>{`  ·  ${gain >= 0 ? '+' : MINUS}${money(Math.abs(gain))} winst op je inleg`}</T> : null}
       </T>
 
+      {brokerCash > 1 ? (
+        <T size={12} color={c.faint} style={{ marginTop: 4 }}>
+          Plus {money(brokerCash)} cash bij je broker. Dat is nog niet belegd en telt hier niet mee.
+        </T>
+      ) : null}
+
       <View style={{ flexDirection: 'row', marginTop: 16, borderTopWidth: 1, borderTopColor: c.rule }}>
         <Stat label={i != null && d ? `Jij t/m ${d.labels[i]}` : 'Jouw rendement'} value={ret != null ? signedPct(ret) : '—'} color={ret == null ? c.ink : ret >= 0 ? c.pos : c.neg} />
         <Stat label="S&P 500" value={bench != null ? signedPct(bench) : '—'} color={c.bench} divider />
@@ -129,7 +137,7 @@ export function InvestCard() {
         </T>
       )}
       <T size={11} lh={1.5} color={c.faint} style={{ marginTop: 12 }}>
-        Gemeten zonder je inleg, zoals fondsbeheerders dat doen. Je bank- en spaargeld tellen niet mee.
+        Gemeten over wat echt belegd is en zonder je inleg, zoals fondsbeheerders dat doen. Cash telt niet mee: niet op de bank en niet bij je broker.
       </T>
     </Card>
   );

@@ -1,6 +1,7 @@
 // Balans: alles wat je hebt en alles wat je schuldig bent op één rij, zoals een bank dat doet.
 // Puur rekenwerk, zodat het te testen is.
 import type { Outside, Position } from '../data/sample';
+import { isBrokerCash } from './wealth';
 
 export type BalanceLine = { key: string; label: string; value: number; sub?: string; free: boolean };
 export type Balance = {
@@ -21,7 +22,8 @@ const GROUPS: [string, string, (p: Position) => boolean][] = [
   ['invest', 'Beleggingen', (p) => p.cls === 'ETF' || p.cls === 'Aandeel'],
   ['crypto', 'Crypto', (p) => p.cls === 'Crypto'],
   ['gold', 'Goud', (p) => p.cls === 'Goud'],
-  ['bank', 'Bank & sparen', (p) => p.cls === 'Cash'],
+  ['broker', 'Cash bij je broker', (p) => p.cls === 'Cash' && isBrokerCash(p)],
+  ['bank', 'Bank & sparen', (p) => p.cls === 'Cash' && !isBrokerCash(p)],
 ];
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -32,7 +34,7 @@ export function balance(positions: Position[], outside: Outside | null): Balance
     const list = positions.filter(test);
     const value = list.reduce((s, p) => s + (p.value || 0), 0);
     if (list.length && value > 0) {
-      const sub = key === 'bank' ? count(list.length, 'rekening', 'rekeningen') : key === 'gold' ? undefined : count(list.length, 'positie', 'posities');
+      const sub = key === 'bank' ? count(list.length, 'rekening', 'rekeningen') : key === 'broker' ? 'Nog niet belegd' : key === 'gold' ? undefined : count(list.length, 'positie', 'posities');
       assets.push({ key, label, value, sub, free: true });
     }
   }
