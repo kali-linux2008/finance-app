@@ -13,6 +13,14 @@ export type WidgetData = {
   /** Koersverloop van vandaag (max. 40 punten). */
   spark: number[];
   movers: { tk: string; pct: number }[];
+  /** Netto vermogen (alles min schulden), als dat bekend is. */
+  net?: number | null;
+  /** Deze maand uit je bankafschrift: over na uitgaven en beleggen, en de spaarquote. */
+  month?: { left: number; rate: number | null } | null;
+  /** De eerstvolgende vaste last. */
+  nextBill?: { name: string; date: string; amount: number } | null;
+  /** Marktcyclus: S&P 500 en Bitcoin. */
+  markets?: { name: string; label: string; heat: number; drawdown: number }[];
 };
 
 export type WidgetView = {
@@ -24,7 +32,13 @@ export type WidgetView = {
   spark: number[];
   movers: { tk: string; pct: string; up: boolean }[];
   fire: { pct: number; label: string };
+  net: string | null;
+  month: { left: string; leftUp: boolean; rate: string } | null;
+  nextBill: { name: string; when: string; amount: string } | null;
+  markets: { name: string; label: string; heat: number; sub: string }[];
 };
+
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
 const HIDDEN = `${EURO}••••`;
 
@@ -71,11 +85,23 @@ export function view(d: WidgetData, privacy: boolean, goals: Goals = GOALS): Wid
       pct: firePct,
       label: `${money(d.total)} van ${EURO}${num(goals.fire / 1000)}k${months < 720 ? ` · ${year}` : ''}`,
     },
+    net: d.net == null ? null : money(d.net),
+    month: d.month ? { left: signed(d.month.left), leftUp: d.month.left >= 0, rate: d.month.rate == null ? '—' : `${d.month.rate}%` } : null,
+    nextBill: d.nextBill
+      ? (() => {
+          const b = new Date(`${d.nextBill.date}T12:00:00`);
+          return { name: d.nextBill.name, when: `${b.getDate()} ${MONTHS[b.getMonth()]}`, amount: privacy ? HIDDEN : `${EURO}${num(d.nextBill.amount, 2, 2)}` };
+        })()
+      : null,
+    markets: (d.markets ?? []).map((m) => ({
+      name: m.name, label: m.label, heat: Math.min(1, Math.max(0, m.heat)),
+      sub: m.drawdown > -0.5 ? 'op de top' : `${num(Math.abs(m.drawdown), 0, 0)}% onder de top`,
+    })),
   };
 }
 
-/** SVG voor een sparkline (wit, zoals in het ontwerp). */
-export function sparkSvg(arr: number[], w: number, h: number, stroke = '#FFFFFF'): string {
+/** SVG voor een sparkline (goud, Privé-stijl). */
+export function sparkSvg(arr: number[], w: number, h: number, stroke = '#E2C78F'): string {
   const pts = arr.length > 1 ? arr : [0, 0];
   const mn = Math.min(...pts);
   const mx = Math.max(...pts);
@@ -89,5 +115,12 @@ export function ringSvg(pctv: number, size: number): string {
   const r = size / 2 - 4;
   const c = 2 * Math.PI * r;
   const len = (Math.max(pctv, 0.5) / 100) * c;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#D9BC82" stroke-width="5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(226,199,143,0.16)" stroke-width="5"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#E2C78F" stroke-width="5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
+}
+
+/** SVG voor de cyclus-thermometer: balk van angst (koel) naar euforie (warm) met een gouden stip. */
+export function gaugeSvg(heat: number, w: number): string {
+  const h = 14;
+  const x = Math.min(w - 7, Math.max(7, heat * w));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#8FA8D8"/><stop offset="0.35" stop-color="#7FD1A0"/><stop offset="0.65" stop-color="#A8A091"/><stop offset="1" stop-color="#F0937F"/></linearGradient></defs><rect x="0" y="5" width="${w}" height="4" rx="2" fill="url(#g)" opacity="0.6"/><circle cx="${x.toFixed(1)}" cy="7" r="5" fill="#0C0B08" stroke="#E2C78F" stroke-width="2"/></svg>`;
 }

@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from . import (__version__, alerts, appupdate, auth, banktx, benchmark, config, digest, income, maintenance, notify, performance, plans, portfolio, prices,
                profile, rebalance, reminders, returns, strategy, trading, yearly)
-from .sources import rabocsv, rabopdf
+from .sources import manual, rabocsv, rabopdf
 from .store import Store
 
 state: dict = {}
@@ -466,6 +466,12 @@ def get_bank_transactions(maand: str, s: Store = Depends(store)) -> dict:
     return {"month": maand, "transactions": txs, "categories": banktx.CATEGORIES, "spending": banktx.spending(txs)}
 
 
+@app.get("/api/bank/vast", dependencies=[Depends(device)])
+def get_bank_recurring(s: Store = Depends(store)) -> dict:
+    """Vaste lasten en abonnementen die Meridian zelf herkent in je afschrift."""
+    return banktx.recurring(s)
+
+
 # Inkomen (dividend), Box 3 en het jaaroverzicht.
 
 @app.get("/api/inkomen", dependencies=[Depends(device)])
@@ -490,6 +496,25 @@ async def get_report(jaar: int | None = None, s: Store = Depends(store), c: http
         raise HTTPException(400, "Onbekend jaar.")
     items, _ = await income.dividends(s, c)
     return yearly.report(s, year, items)
+
+
+# Handmatige bezittingen en schulden (bankrekeningen, goud, pensioen, woning, overig).
+
+@app.get("/api/handmatig", dependencies=[Depends(device)])
+def get_manual(s: Store = Depends(store)) -> dict:
+    return manual.public(s.get_setting("manual"))
+
+
+@app.put("/api/handmatig", dependencies=[Depends(device)])
+def put_manual(body: dict, s: Store = Depends(store)) -> dict:
+    try:
+        data = manual.update(s.get_setting("manual"), body)
+    except manual.ManualError as e:
+        raise HTTPException(400, str(e)) from e
+    except (TypeError, ValueError, AttributeError) as e:
+        raise HTTPException(400, "Een van de bedragen klopt niet.") from e
+    s.set_setting("manual", data)  # de portefeuille leest dit bij elke opbouw opnieuw
+    return manual.public(data)
 
 
 # Profiel: naam en doelen.

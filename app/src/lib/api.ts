@@ -1,5 +1,5 @@
 // Praten met je eigen Meridian-server. Elk verzoek heeft een tijdslimiet en een begrijpelijke foutmelding.
-import type { Category, Outside, Position, Source } from '../data/sample';
+import type { Category, NamedAmount, Outside, Position, Source } from '../data/sample';
 import type { ServerManual, ServerOrder } from './rebalance';
 import type { Profile, Strategy, StrategyState } from './strategy';
 import type { Period } from './series';
@@ -288,6 +288,22 @@ export type Spending = { group: string; name: string; amount: number };
 
 export const getBankSummary = (cfg: ServerConfig, months = 12) =>
   request<BankSummary>(`${cfg.url}/api/bank/overzicht?maanden=${months}`, auth(cfg));
+
+export type Recurring = { name: string; group: string; groupName: string; amount: number; perMonth: number; months: number; last: string; next: string | null };
+export type RecurringState = { items: Recurring[]; perMonth: number; perYear: number; since: string };
+export const getRecurring = (cfg: ServerConfig) => request<RecurringState>(`${cfg.url}/api/bank/vast`, auth(cfg));
+
+/** Wat je zelf invult: goud, pensioen, woning, overige bezittingen en schulden. */
+export type ManualState = {
+  gold_grams: number;
+  pension: { name: string; value: number } | null;
+  home: { woz: number; mortgage: number; note: string } | null;
+  assets: NamedAmount[];
+  debts: NamedAmount[];
+};
+export const getManual = (cfg: ServerConfig) => request<ManualState>(`${cfg.url}/api/handmatig`, auth(cfg));
+export const saveManual = (cfg: ServerConfig, change: Partial<ManualState>) =>
+  request<ManualState>(`${cfg.url}/api/handmatig`, { ...post(cfg, change), method: 'PUT' });
 
 export const getBankMonth = (cfg: ServerConfig, month: string) =>
   request<{ transactions: BankTx[]; spending: Spending[] }>(`${cfg.url}/api/bank/transacties?maand=${month}`, auth(cfg));

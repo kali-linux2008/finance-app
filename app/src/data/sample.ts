@@ -125,11 +125,17 @@ export const OPEN_ORDERS = SAMPLE_ORDERS.length;
 /** Doelverdeling voor herbalanceren, in %. */
 export const TARGETS: Record<Category, number> = { eq: 55, cr: 20, cash: 20, gold: 5 };
 
+export type NamedAmount = { name: string; value: number };
 export type Outside = {
   pension?: number; pensionName?: string;
   woz?: number; mortgage?: number; equity?: number; mortgageNote?: string;
+  /** Overige bezittingen (auto, inboedel) en schulden (studieschuld, lening). */
+  assets?: NamedAmount[]; debts?: NamedAmount[];
 };
-export const OUTSIDE: Outside = { pension: 14300, pensionName: 'ABP', woz: 285000, mortgage: 262400, equity: 22600, mortgageNote: 'Annuïtair · 3,9% tot 2034' };
+export const OUTSIDE: Outside = {
+  pension: 14300, pensionName: 'ABP', woz: 285000, mortgage: 262400, equity: 22600, mortgageNote: 'Annuïtair · 3,9% tot 2034',
+  assets: [{ name: 'Auto', value: 9500 }], debts: [{ name: 'Studieschuld', value: 8200 }],
+};
 export const BOX3 = { base: 58900, free: 57684, tax: 22 };
 export const GOALS = { fire: 500000, buffer: 15000, bufferSaved: 12400, monthly: 650, returnPct: 7 };
 

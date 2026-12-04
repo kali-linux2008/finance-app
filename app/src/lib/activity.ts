@@ -1,5 +1,5 @@
 // Activiteit: geld per maand uit je bankafschrift. Puur (geen React), zodat het te testen is.
-import type { BankCategory, BankMonth, BankTx, Spending } from './api';
+import type { BankCategory, BankMonth, BankTx, Recurring, RecurringState, Spending } from './api';
 
 export const FILTERS: [string, string, BankCategory[] | null][] = [
   ['alles', 'Alles', null],
@@ -23,6 +23,21 @@ export function totals(m: BankMonth | undefined) {
   if (!m) return { income: 0, spent: 0, invested: 0, left: 0 };
   const invested = m.t212 + m.okx + m.abo;
   return { income: m.in, spent: -m.uit, invested, left: m.in + m.uit - invested };
+}
+
+/** Spaarquote: welk deel van je inkomen je overhoudt (gespaard of belegd), in %. Null zonder inkomen. */
+export function saveRate(t: ReturnType<typeof totals>): number | null {
+  if (t.income <= 0) return null;
+  return Math.round(((t.income - t.spent) / t.income) * 100);
+}
+
+/** Eén zin bij de spaarquote. */
+export function saveRateNote(rate: number | null): string {
+  if (rate == null) return 'Geen inkomen deze maand.';
+  if (rate < 0) return 'Je gaf meer uit dan er binnenkwam.';
+  if (rate < 10) return 'Krap: probeer minstens 10% over te houden.';
+  if (rate < 25) return 'Gezond. Elke procent meer brengt je doel dichterbij.';
+  return 'Sterk: je houdt een groot deel van je inkomen over.';
 }
 
 /** Transacties per dag, nieuwste eerst, na filteren. */
@@ -67,4 +82,20 @@ export function sampleActivity(): { months: BankMonth[]; txs: BankTx[]; spending
     { group: 'abonnement', name: 'Abonnementen', amount: 14.99 },
   ];
   return { months, txs, spending };
+}
+
+/** Voorbeeld van vaste lasten en abonnementen. */
+export function sampleRecurring(): RecurringState {
+  const items: Recurring[] = [
+    { name: 'Woonstichting Thuis', group: 'wonen', groupName: 'Wonen', amount: 812, perMonth: 812, months: 6, last: '2026-10-01', next: '2026-11-01' },
+    { name: 'Vattenfall', group: 'wonen', groupName: 'Wonen', amount: 118, perMonth: 118, months: 6, last: '2026-10-20', next: '2026-11-20' },
+    { name: 'Zilveren Kruis', group: 'verzekering', groupName: 'Verzekeringen', amount: 147.6, perMonth: 147.6, months: 6, last: '2026-10-01', next: '2026-11-01' },
+    { name: 'Odido', group: 'abonnement', groupName: 'Abonnementen', amount: 27.5, perMonth: 27.5, months: 6, last: '2026-10-24', next: '2026-11-24' },
+    { name: 'Netflix', group: 'abonnement', groupName: 'Abonnementen', amount: 15.99, perMonth: 15.99, months: 6, last: '2026-10-03', next: '2026-11-03' },
+    { name: 'Spotify', group: 'abonnement', groupName: 'Abonnementen', amount: 11.99, perMonth: 11.99, months: 5, last: '2026-10-12', next: '2026-11-12' },
+    { name: 'Basic-Fit', group: 'overig', groupName: 'Overig', amount: 29.99, perMonth: 29.99, months: 4, last: '2026-10-07', next: '2026-11-07' },
+  ];
+  items.sort((a, b) => b.perMonth - a.perMonth);
+  const perMonth = Math.round(items.reduce((s, i) => s + i.perMonth, 0) * 100) / 100;
+  return { items, perMonth, perYear: Math.round(perMonth * 1200) / 100, since: '2026-04-01' };
 }

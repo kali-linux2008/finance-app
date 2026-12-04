@@ -16,6 +16,7 @@ import { UpdateBanner } from '../components/UpdateCard';
 import { IconButton } from '../components/ui';
 import { BOX3, TARGETS, type Category, type Outside, type Position } from '../data/sample';
 import { getPerformance, getRebalance } from '../lib/api';
+import { balance } from '../lib/balance';
 import { initials, MINUS, num, pct, share } from '../lib/format';
 import { monthsToTarget, reachLabel } from '../lib/goals';
 import { allocationVsTarget, briefing, metrics, type Metrics } from '../lib/metrics';
@@ -280,7 +281,7 @@ export function Overview() {
         </Pressable>
       </FadeUp>
 
-      {outside ? <OutsideRow outside={outside} /> : null}
+      <NetWorthRow positions={positions} outside={outside} />
 
       {/* Box 3 rekent met je vermogen op 1 januari; dat weet de server pas na een jaarwisseling. */}
       {!live ? (
@@ -346,28 +347,21 @@ function Ring({ frac, color, track, ink }: { frac: number; color: string; track:
   );
 }
 
-function OutsideRow({ outside }: { outside: Outside }) {
+/** Netto vermogen (alles min schulden), met een tik naar de balans. */
+function NetWorthRow({ positions, outside }: { positions: Position[]; outside: Outside | null }) {
   const c = useColors();
   const { money } = useMoney();
+  const b = balance(positions, outside);
   return (
-    <View style={{ marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, gap: 12 }}>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        {outside.pension != null ? (
-          <View style={{ flex: 1 }}>
-            <T size={12} color={c.muted}>Pensioen · {outside.pensionName ?? 'pensioenfonds'}</T>
-            <T serif size={20} num style={{ marginTop: 4 }}>{money(outside.pension)}</T>
-          </View>
-        ) : null}
-        {outside.equity != null ? (
-          <View style={{ flex: 1 }}>
-            <T size={12} color={c.muted}>Overwaarde woning</T>
-            <T serif size={20} num style={{ marginTop: 4 }}>{money(outside.equity)}</T>
-          </View>
-        ) : null}
+    <Pressable onPress={() => router.push('/balans')} accessibilityRole="button" style={{ marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Cap>Netto vermogen</Cap>
+        <T serif size={24} num numberOfLines={1} adjustsFontSizeToFit>{money(b.net)}</T>
+        <T size={12} color={c.muted} numberOfLines={1}>
+          {outside ? `Bezit ${money(b.totalAssets)} · schulden ${money(b.totalDebts)}` : 'Vul pensioen, woning en schulden aan'}
+        </T>
       </View>
-      <T size={12} color={c.faint}>
-        {outside.woz != null ? `Buiten belegd vermogen · WOZ ${money(outside.woz)} − hypotheek ${money(outside.mortgage ?? 0)}` : 'Buiten belegd vermogen'}
-      </T>
-    </View>
+      <Icon name="chevron_right" size={18} color={c.faint} />
+    </Pressable>
   );
 }

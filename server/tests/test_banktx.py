@@ -79,3 +79,51 @@ def test_api(store, monkeypatch):
         assert c.post("/api/bank/regels", headers=h, json={"match": "x", "cat": "nee"}).status_code == 400
         s = c.get("/api/bank/overzicht", headers=h).json()
         assert s["invested"]["abo"] == 60 and s["rules"][0]["cat"] == "abo" and s["count"] == 8
+
+
+def _monthly(store, rows):
+    lines = [HEAD] + [row(i + 1, d, a, iban, name) for i, (d, a, iban, name) in enumerate(rows)]
+    store.add_bank_tx(rabocsv.transactions("\n".join(lines)))
+
+
+def test_recurring_finds_fixed_costs_not_groceries(store):
+    rows = []
+    for m in ("2026-07", "2026-08", "2026-09", "2026-10", "2026-11"):
+        rows.append((f"{m}-03", "-15,99", "", "Netflix International"))
+        rows.append((f"{m}-01", "-950,00", "NL33INGB0000000033", "Woonstichting Thuis"))
+        rows.append((f"{m}-20", "-120,00" if m != "2026-10" else "-135,00", "NL44RABO0000000044", "Vattenfall"))
+        for d, a in (("05", "-45,10"), ("12", "-81,30"), ("19", "-23,40"), ("26", "-60,00")):
+            rows.append((f"{m}-{d}", a, "NL22ABNA0000000001", "Albert Heijn"))
+    rows.append(("2026-09-14", "-399,00", "NL55INGB0000000055", "Coolblue"))  # eenmalig
+    _monthly(store, rows)
+    r = banktx.recurring(store, today=date(2026, 11, 25))
+    names = [i["name"] for i in r["items"]]
+    assert names == ["Woonstichting Thuis", "Vattenfall", "Netflix International"]
+    netflix = r["items"][2]
+    assert netflix["amount"] == 15.99 and netflix["group"] == "abonnement" and netflix["next"] == "2026-12-03"
+    assert r["items"][0]["groupName"] == "Wonen"
+    assert r["perMonth"] == 950 + 120 + 15.99 and r["perYear"] == round(r["perMonth"] * 12, 2)
+
+
+def test_recurring_needs_three_months(store):
+    _monthly(store, [("2026-10-03", "-9,99", "", "Spotify"), ("2026-11-03", "-9,99", "", "Spotify")])
+    assert banktx.recurring(store, today=date(2026, 11, 25))["items"] == []
+
+
+def test_recurring_and_manual_endpoints(store, monkeypatch):
+    monkeypatch.setitem(api.state, "store", store)
+    with TestClient(api.app) as c:
+        token = c.post("/api/koppel", json={"code": auth.new_pair_code(store)}).json()["token"]
+        h = {"Authorization": f"Bearer {token}"}
+        assert c.get("/api/bank/vast", headers=h).json()["items"] == []
+        m = c.get("/api/handmatig", headers=h).json()
+        assert m["debts"] == [] and m["home"] is None
+        r = c.put("/api/handmatig", headers=h, json={"debts": [{"name": " Studie  schuld ", "value": 12500}],
+                                                      "home": {"woz": 300000, "mortgage": 250000}, "pension": {"name": "ABP", "value": 0}})
+        assert r.status_code == 200
+        assert r.json()["debts"] == [{"name": "Studie schuld", "value": 12500.0}] and r.json()["pension"] is None
+        assert r.json()["home"]["mortgage"] == 250000
+        assert c.put("/api/handmatig", headers=h, json={"assets": [{"name": "Auto", "value": -5}]}).status_code == 400
+        assert c.put("/api/handmatig", headers=h, json={"assets": [{"name": "Auto", "value": "veel"}]}).status_code == 400
+        assert c.put("/api/handmatig", headers=h, json={"assets": [{"name": "x", "value": 1}] * 21}).status_code == 400
+        assert c.get("/api/handmatig", headers=h).json()["debts"][0]["value"] == 12500  # mislukte wijziging bewaart niets

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/Icon';
 import { ScreenIn } from '../components/motion';
+import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
 import { ToggleRow } from '../components/Toggle';
 import { UpdateRow } from '../components/UpdateCard';
@@ -17,22 +18,27 @@ import { THEME_NAMES, useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import { useLock } from '../state/lock';
 
-// Vierde waarde: het scherm. Een rij zonder scherm zie je alleen in het voorbeeld.
-const ROWS: [IconName, string, string, string?][] = [
-  ['pending_actions', 'Lopende orders', 'Orders en strategieën (BTC-ladder)', '/orders'],
-  ['autorenew', 'Periodiek inleggen', 'Plannen, pauzeren, historie', '/periodiek'],
-  ['star', 'Volglijst', 'Koersen volgen en koersalerts', '/volglijst'],
-  ['balance', 'Herbalanceren', 'Doel vs. nu', '/herbalanceren'],
-  ['payments', 'Inkomen & dividend', 'Ontvangen en verwacht dividend', '/inkomen'],
-  ['summarize', 'Rapporten', 'Maand- en jaaroverzicht', '/rapporten'],
-  ['edit_note', 'Jaarbrief', 'Je jaar als aandeelhoudersbrief', '/jaarbrief'],
-  ['insights', 'Inzichten & allocatie', 'Klasse, bron, valuta, spreiding, Box 3', '/inzichten'],
-  ['verified', 'Risico & kosten', 'Marktcyclus, stresstest, weerbaarheid, kosten', '/risico'],
-  ['account_balance', 'Rabobank-afschrift', 'Saldi bijwerken met een PDF of CSV', '/bank'],
-  ['notifications', 'Meldingen', 'Alle meldingen van je server', '/meldingen'],
-  ['tune', 'Meldingen instellen', 'Welke meldingen je krijgt', '/meldingen-instellen'],
+type Row = [IconName, string, string, string];
+// In groepen, zodat je snel vindt wat je zoekt. Jaarbrief zit bij Rapporten, meldingen instellen bij Meldingen.
+const GROUPS: [string, Row[]][] = [
+  ['Je geld', [
+    ['account_balance', 'Balans', 'Alles wat je hebt en wat je schuldig bent', '/balans'],
+    ['summarize', 'Rapporten & jaarbrief', 'Maand- en jaaroverzicht', '/rapporten'],
+    ['payments', 'Inkomen & dividend', 'Ontvangen en verwacht dividend', '/inkomen'],
+    ['insights', 'Inzichten & Box 3', 'Verdeling, spreiding en belasting', '/inzichten'],
+    ['verified', 'Risico & kosten', 'Stresstest, marktcyclus en fondskosten', '/risico'],
+  ]],
+  ['Beleggen', [
+    ['pending_actions', 'Orders & strategieën', 'Lopende orders en automatisch kopen', '/orders'],
+    ['autorenew', 'Periodiek inleggen', 'Elke maand automatisch beleggen', '/periodiek'],
+    ['star', 'Volglijst', 'Koersen volgen en koersalerts', '/volglijst'],
+    ['balance', 'Herbalanceren', 'Terug naar je doelverdeling', '/herbalanceren'],
+  ]],
+  ['Gegevens', [
+    ['receipt_long', 'Bankafschrift', 'Saldi en uitgaven bijwerken met een PDF of CSV', '/bank'],
+    ['notifications', 'Meldingen', 'Alle meldingen en welke je krijgt', '/meldingen'],
+  ]],
 ];
-
 
 export function More() {
   const c = useColors();
@@ -41,7 +47,6 @@ export function More() {
   const { lock, reset, biometricAvailable, biometricEnabled, setBiometricEnabled } = useLock();
   const { server, error, live, profile, sources, unpair } = useData();
   const [confirmReset, setConfirmReset] = useState(false);
-  const rows = live ? ROWS.filter((r) => r[3]) : ROWS;
 
   const doReset = async () => {
     setConfirmReset(false);
@@ -54,7 +59,6 @@ export function More() {
       say((e as Error).message);
     }
   };
-  const soon = () => say('Komt in een volgende stap');
   const [notify, setNotify] = useState(false);
 
   useEffect(() => {
@@ -105,19 +109,32 @@ export function More() {
             <Icon name="chevron_right" size={20} color={c.faint} />
           </Pressable>
           <UpdateRow />
-          {rows.map(([icon, label, sub, route]) => (
-            <Pressable key={label} onPress={route ? () => router.push(route as never) : soon} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 }}>
-              <Icon name={icon} size={22} color={c.muted} />
-              <View style={{ flex: 1 }}>
-                <T size={15} w={600}>{label}</T>
-                <T size={12} color={c.muted} style={{ marginTop: 2 }}>{sub}</T>
-              </View>
-              <Icon name="chevron_right" size={20} color={c.faint} />
-            </Pressable>
-          ))}
         </Card>
 
-        <Card style={{ marginTop: 12, marginHorizontal: 16, paddingVertical: 4 }}>
+        {GROUPS.map(([title, rows]) => (
+          <View key={title} style={{ marginTop: 22 }}>
+            <View style={{ paddingHorizontal: 28, paddingBottom: 8 }}>
+              <Cap>{title}</Cap>
+            </View>
+            <Card style={{ marginHorizontal: 12, paddingVertical: 4 }}>
+              {rows.map(([icon, label, sub, route]) => (
+                <Pressable key={label} onPress={() => router.push(route as never)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 13, paddingHorizontal: 16 }}>
+                  <Icon name={icon} size={22} color={c.gold} />
+                  <View style={{ flex: 1 }}>
+                    <T size={15} w={600}>{label}</T>
+                    <T size={12} color={c.muted} style={{ marginTop: 2 }}>{sub}</T>
+                  </View>
+                  <Icon name="chevron_right" size={20} color={c.faint} />
+                </Pressable>
+              ))}
+            </Card>
+          </View>
+        ))}
+
+        <View style={{ marginTop: 22, paddingHorizontal: 28, paddingBottom: 8 }}>
+          <Cap>Instellingen</Cap>
+        </View>
+        <Card style={{ marginHorizontal: 12, paddingVertical: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
             <T size={15} w={600}>Thema</T>
             <Segmented items={THEME_NAMES} value={theme} onChange={setTheme} />
