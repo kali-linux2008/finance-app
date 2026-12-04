@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Literal
@@ -15,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import (__version__, alerts, appupdate, auth, banktx, config, digest, income, maintenance, notify, plans, portfolio, prices,
+from . import (__version__, alerts, appupdate, auth, banktx, benchmark, config, digest, income, maintenance, notify, performance, plans, portfolio, prices,
                profile, rebalance, reminders, returns, strategy, trading, yearly)
 from .sources import rabocsv, rabopdf
 from .store import Store
@@ -122,6 +123,34 @@ Period = Literal["1D", "1W", "1M", "1J", "Alles"]
 @app.get("/api/history", dependencies=[Depends(device)])
 def get_history(period: Period = "Alles", s: Store = Depends(store)) -> dict:
     return {"points": [{"t": t, "v": v} for t, v in portfolio.history(s, period)]}
+
+
+@app.get("/api/prestatie", dependencies=[Depends(device)])
+async def get_performance(period: Period = "1J", s: Store = Depends(store), c: httpx.AsyncClient = Depends(client)) -> dict:
+    """Tijdgewogen rendement van je beleggingen (zonder je inleg) naast de S&P 500 in euro."""
+    span = portfolio.PERIOD_SECONDS[period]
+    perf = performance.performance(s, time.time() - span if span else 0)
+    pts = perf.pop("points")
+    bench: list[float] = []
+    if len(pts) >= 2:
+        try:
+            raw = benchmark.align([t for t, _ in pts], await benchmark.closes(c, period))
+            bench = [round(v / raw[0] * 100, 4) for v in raw] if raw and raw[0] else []
+        except benchmark.BenchError:
+            bench = []
+    return {
+        **perf,
+        "points": [{"t": t, "v": v} for t, v in pts],
+        "bench": [{"t": t, "v": v} for (t, _), v in zip(pts, bench)],
+        "benchName": benchmark.BENCH_NAME,
+        "benchTwr": round(bench[-1] - 100, 2) if bench else None,
+    }
+
+
+@app.get("/api/cyclus", dependencies=[Depends(device)])
+async def get_cycle(c: httpx.AsyncClient = Depends(client)) -> dict:
+    """Hoe ver de S&P 500 en Bitcoin onder hun top staan."""
+    return {"markets": await benchmark.cycle(c)}
 
 
 @app.get("/api/candles/{ccy}", dependencies=[Depends(device)])
