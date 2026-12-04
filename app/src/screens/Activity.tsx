@@ -8,9 +8,10 @@ import { FadeUp } from '../components/motion';
 import { T } from '../components/T';
 import { Button, Card, Chip, GoldCaption } from '../components/ui';
 import { useMoney } from '../hooks/useMoney';
-import { byDay, FILTERS, monthName, sampleActivity, topSpending, totals } from '../lib/activity';
-import { getBankMonth, getBankSummary, type BankCategory, type BankMonth, type BankTx, type Spending } from '../lib/api';
+import { byDay, FILTERS, monthName, sampleActivity, sampleRecurring, saveRate, saveRateNote, topSpending, totals } from '../lib/activity';
+import { getBankMonth, getBankSummary, getRecurring, type BankCategory, type BankMonth, type BankTx, type RecurringState, type Spending } from '../lib/api';
 import { fmtDayMonth, share } from '../lib/format';
+import { Cap } from '../components/PriveHero';
 import { useColors } from '../state/app';
 import { useData } from '../state/data';
 
@@ -33,12 +34,15 @@ export function Activity() {
   const [filter, setFilter] = useState('alles');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [fixed, setFixed] = useState<RecurringState | null>(live ? null : sampleRecurring());
+  const [showAllFixed, setShowAllFixed] = useState(false);
 
   const load = useCallback(async () => {
     if (!live || !server) return;
     setLoading(true);
     try {
       const s = await getBankSummary(server, 12);
+      getRecurring(server).then(setFixed).catch(() => setFixed(null));
       setMonths(s.months);
       setMonth((m) => m ?? s.months[0]?.month ?? null);
       setError(null);
@@ -71,6 +75,7 @@ export function Activity() {
 
   const cur = months?.find((m) => m.month === month);
   const sum = totals(cur);
+  const rate = saveRate(sum);
   const cats = FILTERS.find((f) => f[0] === filter)?.[2] ?? null;
   const days = txs ? byDay(txs, cats) : [];
   const top = txs ? topSpending(txs) : [];
@@ -130,7 +135,47 @@ export function Activity() {
               <T size={13} color={c.muted}>Over (na uitgaven en beleggen)</T>
               <T size={13} w={700} num color={sum.left >= 0 ? c.pos : c.neg}>{signed(sum.left)}</T>
             </View>
+            {rate != null ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <T size={13} color={c.muted}>Spaarquote</T>
+                  <T serif size={20} num color={rate >= 10 ? c.gold : c.neg}>{rate}%</T>
+                </View>
+                <View style={{ height: 4, borderRadius: 2, backgroundColor: c.line }}>
+                  <View style={{ width: `${Math.max(0, Math.min(rate, 100))}%`, height: '100%', borderRadius: 2, backgroundColor: c.gold }} />
+                </View>
+                <T size={12} color={c.muted}>{saveRateNote(rate)}</T>
+              </View>
+            ) : null}
           </Card>
+
+          {fixed?.items.length ? (
+            <View style={{ marginTop: 26, marginHorizontal: 22 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.rule }}>
+                <Cap>Vaste lasten & abonnementen</Cap>
+                <T size={14} w={700} num>{money(fixed.perMonth)} p/m</T>
+              </View>
+              {(showAllFixed ? fixed.items : fixed.items.slice(0, 5)).map((f) => (
+                <View key={f.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: c.line }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T size={14} w={600} numberOfLines={1}>{f.name}</T>
+                    <T size={12} color={c.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                      {f.groupName}{f.next ? ` · volgende ~${fmtDayMonth(new Date(`${f.next}T12:00:00`))}` : ''}
+                    </T>
+                  </View>
+                  <T size={14} w={600} num>{money(f.perMonth, true)}</T>
+                </View>
+              ))}
+              {fixed.items.length > 5 ? (
+                <Pressable onPress={() => setShowAllFixed((v) => !v)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <T size={13} w={600} color={c.gold}>{showAllFixed ? 'Minder tonen' : `Alle ${fixed.items.length} tonen`}</T>
+                </Pressable>
+              ) : null}
+              <T size={12} lh={1.5} color={c.muted} style={{ marginTop: 10 }}>
+                Samen {money(fixed.perYear)} per jaar. Meridian herkent ze zelf: wat minstens 3 maanden ongeveer hetzelfde afgaat. Iets dat je niet meer gebruikt? Opzeggen scheelt elk jaar.
+              </T>
+            </View>
+          ) : null}
 
           {spending.length ? (
             <>
