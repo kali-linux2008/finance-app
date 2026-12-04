@@ -8,6 +8,7 @@ import { spread, type SpreadLevel } from '../lib/spread';
 import { useMoney } from '../hooks/useMoney';
 import { useColors } from '../state/app';
 import { useData } from '../state/data';
+import { Card } from './Card';
 import { GrowBar } from './motion';
 import { T } from './T';
 
@@ -27,7 +28,7 @@ export function SpreadCard() {
   const restPct = s.slices.slice(5).reduce((a, x) => a + x.pct, 0);
 
   return (
-    <View style={{ marginHorizontal: 22 }}>
+    <Card>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <T serif size={22}>Spreiding</T>
         <T size={13} w={700} color={tone(s.level)}>{LEVEL[s.level]} · {s.score}/100</T>
@@ -75,6 +76,6 @@ export function SpreadCard() {
       <T size={11} lh={1.5} color={c.faint} style={{ marginTop: 8 }}>
         Over je beleggingen ({money(s.total)}). Een wereld- of S&P 500-ETF telt als veel posities tegelijk. Tik op een punt voor uitleg.
       </T>
-    </View>
+    </Card>
   );
 }

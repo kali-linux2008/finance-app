@@ -74,7 +74,7 @@ export function CycleCard({ full }: { full?: boolean }) {
   return full ? (
     <View style={{ marginHorizontal: 22 }}>{body}</View>
   ) : (
-    <Pressy onPress={() => router.push('/risico')} style={{ marginHorizontal: 16, padding: 18, borderRadius: 4, borderWidth: 1, borderColor: c.line }}>
+    <Pressy onPress={() => router.push('/risico')} style={{ marginHorizontal: 16, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundImage: c.surfaceGrad }}>
       {body}
     </Pressy>
   );

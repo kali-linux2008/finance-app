@@ -53,10 +53,10 @@ export const prive: Palette = {
   accent: '#E2C78F', onAccent: '#1A140A', accentSoft: '#3A301C',
   gold: '#E2C78F', onGold: '#1A140A', goldLine: 'rgba(201,168,106,0.35)',
   pos: '#7FD1A0', neg: '#F0937F', scrim: 'rgba(0,0,0,0.6)',
-  heroMuted: '#B9B0A0',
-  heroBg: 'radial-gradient(130% 90% at 100% 0%, #2A2416 0%, #17140D 45%, #0C0B08 100%)',
-  heroFrame: 'linear-gradient(135deg, rgba(232,207,154,0.6), rgba(201,168,106,0.08) 38%, rgba(201,168,106,0.06) 62%, rgba(232,207,154,0.45))',
-  heroGloss: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 32%)',
+  heroMuted: '#C4CCEF',
+  heroBg: 'radial-gradient(130% 90% at 100% 0%, #3654D2 0%, #1E3194 40%, #0B1238 100%)',
+  heroFrame: 'linear-gradient(135deg, rgba(236,212,160,0.85), rgba(217,188,130,0.1) 38%, rgba(217,188,130,0.08) 62%, rgba(236,212,160,0.65))',
+  heroGloss: 'linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0) 32%)',
   btnBg: 'linear-gradient(180deg, #EBD3A0, #C9A86A)',
   btnShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 12px 24px -12px rgba(201,168,106,0.6)',
   goldRing: 'inset 0 0 0 1px rgba(201,168,106,0.3)',
@@ -66,7 +66,7 @@ export const prive: Palette = {
   t3: '#1E2A23', t3i: '#E3EEE6', t3m: '#A9C2B1',
   t4: '#1A1813', t5: '#2A2418',
   posRgb: '127,209,160', negRgb: '240,147,127',
-  bench: '#8EA2F0', rule: 'rgba(201,168,106,0.22)', goldInk: '#C9A86A', heroGlow: 'rgba(0,0,0,0.9)',
+  bench: '#8EA2F0', rule: 'rgba(201,168,106,0.22)', goldInk: '#C9A86A', heroGlow: 'rgba(40,64,190,0.6)',
 };
 
 export const light: Palette = {

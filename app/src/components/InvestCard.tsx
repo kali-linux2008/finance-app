@@ -10,6 +10,7 @@ import { useMoney } from '../hooks/useMoney';
 import { useColors } from '../state/app';
 import { useData } from '../state/data';
 import { LineChart, scrubIndex } from './LineChart';
+import { Card } from './Card';
 import { Cap } from './PriveHero';
 import { T } from './T';
 
@@ -55,7 +56,11 @@ export function InvestCard() {
   const [scrub, setScrub] = useState<number | null>(null);
   const d = useInvestData(period);
 
-  const value = positions.filter((p) => p.cat === 'eq' || p.cat === 'cr').reduce((s, p) => s + p.value, 0);
+  const mine = positions.filter((p) => p.cat === 'eq' || p.cat === 'cr');
+  const value = mine.reduce((s, p) => s + p.value, 0);
+  // Winst op wat je erin stopte, alleen over posities waarvan de aankoopprijs bekend is.
+  const known = mine.filter((p) => p.cost);
+  const gain = known.length ? known.reduce((s, p) => s + p.value - (p.cost ?? 0), 0) : null;
   const hasBench = !!d && d.sp.length === d.inv.length && d.sp.length > 1;
   const i = d ? scrubIndex(scrub, d.inv.length) : null;
   const upto = (arr: number[]) => arr.slice(0, (i ?? arr.length - 1) + 1);
@@ -70,7 +75,7 @@ export function InvestCard() {
 
   if (!value) return null;
   return (
-    <View style={{ marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line }}>
+    <Card>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Cap>Beleggingen</Cap>
         <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="tablist">
@@ -87,7 +92,10 @@ export function InvestCard() {
       </View>
 
       <T serif size={30} num style={{ marginTop: 12 }}>{money(value)}</T>
-      <T size={12} color={c.muted} style={{ marginTop: 2 }}>Aandelen, ETF&apos;s en crypto</T>
+      <T size={12.5} color={c.muted} style={{ marginTop: 4 }}>
+        Aandelen, ETF&apos;s en crypto
+        {gain != null ? <T size={12.5} w={700} num color={gain >= 0 ? c.pos : c.neg}>{`  ·  ${gain >= 0 ? '+' : MINUS}${money(Math.abs(gain))} winst op je inleg`}</T> : null}
+      </T>
 
       <View style={{ flexDirection: 'row', marginTop: 16, borderTopWidth: 1, borderTopColor: c.rule }}>
         <Stat label={i != null && d ? `Jij t/m ${d.labels[i]}` : 'Jouw rendement'} value={ret != null ? signedPct(ret) : '—'} color={ret == null ? c.ink : ret >= 0 ? c.pos : c.neg} />
@@ -123,7 +131,7 @@ export function InvestCard() {
       <T size={11} lh={1.5} color={c.faint} style={{ marginTop: 12 }}>
         Gemeten zonder je inleg, zoals fondsbeheerders dat doen. Je bank- en spaargeld tellen niet mee.
       </T>
-    </View>
+    </Card>
   );
 }
 
