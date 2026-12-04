@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import alerts, portfolio, prices
+from . import alerts, notify, portfolio, prices
 from .sources import okx, trading212
 from .store import Store
 
@@ -26,6 +26,7 @@ MIN_EUR = 1.0
 DEFAULT_DAY_MAX = 250.0  # oefengeld
 DEFAULT_LIVE_DAY_MAX = 25.0  # echt geld
 MAX_LIMIT_PCT = 20.0
+DEFAULT_STRATEGY_MAX = 100.0  # echt geld: hoogste aankoop per order van een strategie
 
 NAMES = {"t212": "Trading 212", "okx": "OKX"}
 SECRET_IDS = {"t212": "t212.handel", "okx": "okx.handel"}
@@ -117,6 +118,17 @@ def day_max(store: Store, demo: bool = True) -> float:
     if demo:
         return float(store.get_setting("trade.daymax", DEFAULT_DAY_MAX))
     return float(store.get_setting("trade.daymax.live", DEFAULT_LIVE_DAY_MAX))
+
+
+def strategy_max(store: Store) -> float:
+    """Hoogste aankoop per strategie-order met echt geld. Alleen op de server aan te passen, niet vanuit de app."""
+    return float(store.get_setting("trade.strategymax.live", DEFAULT_STRATEGY_MAX))
+
+
+def _tell_live(store: Store, side: str, what: str, amount: float, via: str = "") -> None:
+    """Elke order met echt geld komt als melding op je telefoon. Was jij het niet, dan zie je het meteen."""
+    notify.add(store, f"Order met echt geld: {side} {what}", f"{_eur(amount)}{via}. Niet door jou gedaan? Zet echt geld uit: "
+               "python -m meridian handel echtgeld uit", "warning")
 
 
 def used_today(store: Store, demo: bool = True) -> float:
@@ -342,12 +354,17 @@ async def place(store: Store, client: httpx.AsyncClient, req: OrderRequest, plan
                "amount": round(req.amount, 2)}
         try:
             _validate(store, req, bool(secret.get("demo")), prod.broker, day_limit=not plan)
+            if not secret.get("demo") and prod.pos_id.startswith("okx:") and prod.symbol not in alerts.NAMES:
+                # Een onbekende, dunne munt kopen is de klassieke truc met een gestolen sleutel (pump & dump).
+                raise TradeError(f"Met echt geld koop je via de app alleen bekende munten. {prod.tk} staat daar niet bij.", 403)
             placed = await (_place_t212 if prod.broker == "t212" else _place_okx)(client, secret, prod, req)
         except (TradeError, trading212.T212Error, okx.OkxError, prices.PriceError, httpx.HTTPError) as e:
             row = store.log_order(**log, ok=0, message=_describe(e))
             raise TradeError(row["message"], getattr(e, "status", 400)) from e
         row = store.log_order(**log, ok=1, qty=placed["qty"], price=placed.get("limit"), broker_id=placed["id"],
                               message=placed.get("status"))
+        if not secret.get("demo"):
+            _tell_live(store, req.side, prod.tk, req.amount, " (periodiek)" if plan else "")
         return _result(row)
 
 
@@ -453,6 +470,9 @@ async def okx_market(store: Store, client: httpx.AsyncClient, ccy: str, side: st
                 amount_q = (eur or 0) / rate
                 if (eur or 0) < MIN_EUR:
                     raise TradeError("Minimaal € 1.")
+                if not demo and (eur or 0) > strategy_max(store) + 0.005:
+                    raise TradeError(f"Boven het maximum per strategie-order met echt geld ({_eur(strategy_max(store))}). "
+                                     "Aanpassen op de server: python -m meridian handel echtgeld strategie <bedrag>", 403)
                 if amount_q > cash + 0.005:
                     raise TradeError(f"Niet genoeg vrij saldo op OKX: {_eur(cash * rate)} beschikbaar, {_eur(eur or 0)} nodig.")
                 body.update(side="buy", sz=f"{amount_q:.2f}", tgtCcy="quote_ccy")
@@ -471,6 +491,8 @@ async def okx_market(store: Store, client: httpx.AsyncClient, ccy: str, side: st
         order_id = f"{pair['instId']}:{(rows[0] if rows else {}).get('ordId', '')}"
         store.log_order(**log, amount=got_eur, ok=1, qty=got_qty, price=round(last * rate, 2), broker_id=order_id,
                         message="geplaatst")
+        if not demo:
+            _tell_live(store, side, ccy, got_eur, " (strategie)")
         return {"qty": got_qty, "eur": got_eur, "price": round(last * rate, 2), "demo": demo, "id": order_id}
 
 
@@ -536,6 +558,12 @@ async def amend(store: Store, client: httpx.AsyncClient, order_id: str, limit: f
     broker, parts = _split(order_id)
     secret = trade_secret(store, broker)
     log = {"broker": broker, "demo": int(bool(secret.get("demo"))), "action": "wijzigen", "price": limit}
+    current = next((o for o in (await open_orders(store, client))["orders"] if o["id"] == order_id), None)
+    if not current or current["type"] != "limiet" or not current.get("limit"):
+        raise TradeError("Deze order staat niet (meer) open.")
+    # Net als bij een nieuwe order: een limiet mag niet ineens ver van de oude liggen (bijv. verkopen voor een cent).
+    if abs(limit / current["limit"] - 1) * 100 > MAX_LIMIT_PCT + 1e-9:
+        raise TradeError(f"Een nieuwe limiet mag hooguit {MAX_LIMIT_PCT:g}% van de oude afwijken.")
     try:
         if broker == "okx":
             inst, ord_id = parts
@@ -544,9 +572,6 @@ async def amend(store: Store, client: httpx.AsyncClient, order_id: str, limit: f
             new_id = order_id
             symbol = inst
         else:
-            current = next((o for o in (await open_orders(store, client))["orders"] if o["id"] == order_id), None)
-            if not current or current["type"] != "limiet":
-                raise TradeError("Deze order staat niet (meer) open.")
             left = current["qty"] - current["filled"]
             base, headers = _t212(secret)
             await trading212.request(client, base, "DELETE", f"/equity/orders/{int(parts[0])}", headers)

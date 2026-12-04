@@ -21,7 +21,7 @@ Aan het eind staat er: `De app staat klaar: /home/jarno/finance-app/out/meridian
    ```bash
    python3 -m http.server 8080 --directory ~/finance-app/out
    ```
-2. Open op je telefoon in Chrome: `http://192.168.2.24:8080/meridian.apk` (of via Tailscale `http://100.73.31.66:8080/meridian.apk`).
+2. Open op je telefoon in Chrome: `http://<ip-van-je-server>:8080/meridian.apk` (of via Tailscale `http://100.x.y.z:8080/meridian.apk`).
 3. Open het gedownloade bestand. Android vraagt of Chrome apps mag installeren: **Toestaan**, daarna **Installeren**. Play Protect kan waarschuwen omdat de app niet uit de Play Store komt: kies **Toch installeren**.
 4. Stop de downloadpagina op de server met **Ctrl + C**.
 
@@ -30,7 +30,7 @@ Aan het eind staat er: `De app staat klaar: /home/jarno/finance-app/out/meridian
 De Meridian-app is een nieuwe app naast Expo Go, dus:
 
 1. Kies een **pincode** (en vingerafdruk).
-2. Koppel je server: op de server `docker compose exec meridian python -m meridian koppelcode`, in de app **JV → Server** met adres `100.73.31.66:8000`.
+2. Koppel je server: op de server `docker compose exec meridian python -m meridian koppelcode`, in de app **JV → Server** met adres `100.x.y.z:8000`.
 3. **JV → Meldingen** aanzetten en toestemming geven.
 4. Zet de batterijbesparing voor Meridian uit: Android-instellingen → Apps → Meridian → Batterij → **Onbeperkt**. Anders kan Android de achtergrondcontrole lang uitstellen.
 

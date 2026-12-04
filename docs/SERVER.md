@@ -322,7 +322,7 @@ Wat jij kunt doen:
 1. **Gebruik Tailscale (of HTTPS)**. Over je thuis-wifi gaat de verbinding anders onversleuteld. De app waarschuwt daarvoor bij **Meer → Server**.
 2. **Alleen via Tailscale bereikbaar.** Zet in `server/.env` je Tailscale-adres en herstart de server:
    ```bash
-   echo "MERIDIAN_LISTEN=100.73.31.66" >> .env && docker compose up -d
+   echo "MERIDIAN_LISTEN=100.x.y.z" >> .env && docker compose up -d
    ```
    Daarna kan niemand op je thuisnetwerk de server nog bereiken, alleen je eigen apparaten in Tailscale.
 3. **HTTPS met een echt certificaat**, gratis via Tailscale:

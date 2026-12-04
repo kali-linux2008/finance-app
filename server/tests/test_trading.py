@@ -302,3 +302,65 @@ async def test_buy_any_okx_coin(store):
         with pytest.raises(trading.TradeError, match="niet via de app"):
             await trading.find_product(store, c, "okx:../x")
     assert res["ok"] and json.loads(order.calls[0].request.content)["instId"] == "ETH-EUR"
+
+
+# ---------------------------------------------------------------- veiligheid (review 2026-12)
+
+def live_okx(store):
+    store.set_secret("okx.handel", {"key": "K", "secret": "S", "passphrase": "P", "demo": False, "domain": OKX})
+    store.set_setting("trade.live", True)
+
+
+@respx.mock
+async def test_live_strategy_buys_are_capped_on_the_server(store):
+    """Een strategie maak je in de app; het maximum per order met echt geld staat alleen op de server."""
+    live_okx(store)
+    okx_market(btc=0, eur=5000)
+    order = respx.post(f"{OKX}/api/v5/trade/order").respond(json={"code": "0", "data": [{"ordId": "1", "sCode": "0"}]})
+    async with httpx.AsyncClient() as c:
+        with pytest.raises(trading.TradeError, match="maximum per strategie-order"):
+            await trading.okx_market(store, c, "BTC", "kopen", eur=2000, request_id="big", action="ladder-inleg")
+        await trading.okx_market(store, c, "BTC", "kopen", eur=80, request_id="ok", action="ladder-inleg")
+        store.set_setting("trade.strategymax.live", 3000)
+        await trading.okx_market(store, c, "BTC", "kopen", eur=2000, request_id="big2", action="ladder-inleg")
+    assert order.call_count == 2
+
+
+@respx.mock
+async def test_every_live_order_becomes_a_notification(store):
+    from meridian import notify
+    live_okx(store)
+    okx_market(btc=0.01, eur=500)
+    respx.post(f"{OKX}/api/v5/trade/order").respond(json={"code": "0", "data": [{"ordId": "1", "sCode": "0"}]})
+    async with httpx.AsyncClient() as c:
+        await trading.place(store, c, req(pos_id="btc", amount=20, request_id="l1"))
+    titles = [e["title"] for e in notify.events(store, 0)]
+    assert any("echt geld" in t and "BTC" in t for t in titles)
+
+
+@respx.mock
+async def test_live_money_only_buys_known_coins(store):
+    """Met een gestolen sleutel een dunne munt opkopen (pump & dump) kan niet met echt geld."""
+    live_okx(store)
+    prices._cache.clear()
+    respx.get(f"{config.OKX_URL}/api/v5/market/ticker").respond(json={"code": "0", "data": [{"last": "0.01", "sodUtc0": "0.01"}]})
+    order = respx.post(f"{OKX}/api/v5/trade/order").respond(json={"code": "0", "data": [{"ordId": "1", "sCode": "0"}]})
+    async with httpx.AsyncClient() as c:
+        with pytest.raises(trading.TradeError, match="alleen bekende munten"):
+            await trading.place(store, c, req(pos_id="okx:SCAM", amount=20, request_id="s1"))
+    assert not order.called
+
+
+@respx.mock
+async def test_amend_cannot_move_a_limit_far_away(store):
+    respx.get(f"{T212}/equity/orders").respond(json=[])
+    respx.get(f"{OKX}/api/v5/trade/orders-pending").respond(json={"code": "0", "data": [
+        {"ordId": "77", "instId": "BTC-EUR", "side": "sell", "ordType": "limit", "px": "95000", "sz": "0.001",
+         "accFillSz": "0", "state": "live"}]})
+    amend = respx.post(f"{OKX}/api/v5/trade/amend-order").respond(json={"code": "0", "data": [{"sCode": "0"}]})
+    async with httpx.AsyncClient() as c:
+        with pytest.raises(trading.TradeError, match="hooguit 20%"):
+            await trading.amend(store, c, "okx:BTC-EUR:77", 1)  # verkopen voor € 1
+        with pytest.raises(trading.TradeError, match="niet \\(meer\\) open"):
+            await trading.amend(store, c, "okx:BTC-EUR:99", 95000)
+    assert not amend.called

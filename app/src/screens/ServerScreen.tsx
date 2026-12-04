@@ -100,7 +100,7 @@ export function ServerScreen() {
               <TextInput
                 value={url}
                 onChangeText={setUrl}
-                placeholder="100.73.31.66:8000"
+                placeholder="100.x.y.z:8000"
                 placeholderTextColor={c.faint}
                 autoCapitalize="none"
                 autoCorrect={false}
