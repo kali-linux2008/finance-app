@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { FadeUp, GrowBar, Pressy, ScreenIn } from '../components/motion';
+import { FadeUp, GrowBar, ScreenIn } from '../components/motion';
 import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
 import { Button, IconButton } from '../components/ui';

@@ -1,11 +1,9 @@
-// Hero van Meridian Privé: groot, dun bedrag zonder kaart, gouden grafiek met de S&P 500 als
-// stippellijn, en hoeveel je voor of achter ligt op de markt. Sleep over de grafiek voor een moment.
-import { useEffect, useMemo, useState } from 'react';
+// Hero van Meridian Privé: je hele vermogen (beleggingen én bankgeld), groot en dun, met een gouden
+// grafiek. Sleep over de grafiek voor een moment. De vergelijking met de markt staat bij Beleggingen.
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Line as SvgLine } from 'react-native-svg';
-import { getPerformance } from '../lib/api';
-import { MINUS, num, pct, signedEur } from '../lib/format';
-import { totalReturn } from '../lib/metrics';
+import { eur, num, pct, signedEur } from '../lib/format';
 import { PER, PERIODS, type Period } from '../lib/series';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
@@ -31,14 +29,13 @@ export function Cap({ children, color }: { children: string; color?: string }) {
 export function PriveHero() {
   const c = useColors();
   const { privacy } = useApp();
-  const { total, dayChange, live, server, asOf } = useData();
+  const { total, dayChange, positions, live } = useData();
   const [period, setPeriod] = useState<Period>('1J');
   const [scrub, setScrub] = useState<number | null>(null);
   const anim = useCountUp();
 
   const series = useHeroSeries(period);
   const hasChart = series.pf.length >= 2;
-  const hasBench = series.benchmarks && series.sp.length === series.pf.length;
   const i = hasChart ? scrubIndex(scrub, series.pf.length) : null;
   const value = i == null ? total * anim : series.pf[i];
   const [whole, cents] = num(value, 2).split(',');
@@ -47,26 +44,14 @@ export function PriveHero() {
   const diff = start != null ? (i == null ? total : series.pf[i]) - start : dayChange;
   const base = start ?? (dayChange != null ? total - dayChange : 0);
   const word = i != null ? `op ${series.labels[i]}` : start != null ? PER[period].word : 'vandaag';
-  const ret = hasChart ? totalReturn(series.pf.slice(0, (i ?? series.pf.length - 1) + 1)) : null;
-  const benchRet = hasBench ? totalReturn(series.sp.slice(0, (i ?? series.sp.length - 1) + 1)) : null;
-  // Echte data: tijdgewogen rendement (zonder inleg) tegenover de S&P 500, van je server.
-  const [liveAlpha, setLiveAlpha] = useState<{ period: Period; v: number | null } | null>(null);
-  useEffect(() => {
-    if (!live || !server) return;
-    let gone = false;
-    getPerformance(server, period)
-      .then((p) => !gone && setLiveAlpha({ period, v: p.twr != null && p.benchTwr != null ? p.twr - p.benchTwr : null }))
-      .catch(() => !gone && setLiveAlpha({ period, v: null }));
-    return () => {
-      gone = true;
-    };
-  }, [live, server, period, asOf]);
-  const alpha = live ? (i == null && liveAlpha?.period === period ? liveAlpha.v : null) : ret != null && benchRet != null ? ret - benchRet : null;
+  // Vermogen is alles: beleggingen én bankgeld. Daarom hier geen S&P 500; die vergelijking staat
+  // bij Beleggingen, waar alleen aandelen, ETF's en crypto meetellen.
+  const sum = (test: (cat: string) => boolean) => positions.filter((p) => test(p.cat)).reduce((s, p) => s + p.value, 0);
+  const investedNow = sum((k) => k === 'eq' || k === 'cr');
+  const bankNow = sum((k) => k === 'cash');
+  const otherNow = total - investedNow - bankNow;
 
-  const lines = useMemo(() => [
-    { arr: series.pf, show: true, stroke: c.gold, width: 1.8 },
-    { arr: series.sp, show: hasBench, stroke: c.bench, width: 1.4, dash: '3 4', opacity: 0.75 },
-  ], [series, hasBench, c]);
+  const lines = useMemo(() => [{ arr: series.pf, show: true, stroke: c.gold, width: 1.8 }], [series, c]);
 
   return (
     <View style={{ paddingTop: 28, paddingHorizontal: 22 }}>
@@ -88,10 +73,10 @@ export function PriveHero() {
           <T size={14} color={c.muted}>{word}</T>
         </View>
       ) : null}
-      {alpha != null ? (
-        <T size={13} num color={c.muted} style={{ marginTop: 6 }}>
-          vs. S&P 500{' '}
-          <T size={13} w={700} num color={c.gold}>{(alpha >= 0 ? '+' : MINUS) + num(Math.abs(alpha), 1, 1)} pp</T>
+      {i == null && total > 0 ? (
+        <T size={12.5} num color={c.muted} style={{ marginTop: 8 }}>
+          Belegd {privacy ? '••••' : eur(investedNow)} · bank {privacy ? '••••' : eur(bankNow)}
+          {otherNow > 1 ? ` · overig ${privacy ? '••••' : eur(otherNow)}` : ''}
         </T>
       ) : null}
 
@@ -123,7 +108,6 @@ export function PriveHero() {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
         <Legend color={c.gold} label="Jouw vermogen" />
-        {hasBench ? <Legend color={c.bench} dash="3 3" label="S&P 500" /> : null}
         <View style={{ flex: 1 }} />
         <Icon name="swipe" size={16} color={c.faint} />
       </View>

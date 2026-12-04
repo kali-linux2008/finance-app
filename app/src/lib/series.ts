@@ -57,6 +57,24 @@ export function portfolioSeries(p: Period): Series {
   });
 }
 
+/** Rendement van je beleggingen (aandelen, ETF's, crypto) per periode in het voorbeeld, tegenover de S&P 500. */
+const INVEST_RET: Record<Period, number> = { '1D': 0.004, '1W': 0.016, '1M': 0.031, '1J': 0.182, Alles: 1.18 };
+const investCache: Partial<Record<Period, { inv: number[]; sp: number[]; labels: string[] }>> = {};
+
+/**
+ * Voorbeeld: index (start 100) van alleen je beleggingen, zonder inleg, naast de S&P 500.
+ * Zo vergelijk je appels met appels: je bankgeld doet hier niet mee.
+ */
+export function investSeries(p: Period): { inv: number[]; sp: number[]; labels: string[] } {
+  const hit = investCache[p];
+  if (hit) return hit;
+  const c = PER[p];
+  const base = portfolioSeries(p);
+  const sp = base.sp.map((v) => (v / base.sp[0]) * 100);
+  const inv = bridge(c.seed + 70, c.n, 100, 100 * (1 + INVEST_RET[p]), c.vol * 1.15);
+  return (investCache[p] = { inv, sp, labels: base.labels });
+}
+
 export const CHART_W = 364;
 export const CHART_H = 120;
 
