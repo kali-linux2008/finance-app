@@ -1,6 +1,6 @@
 // Startpunt: lettertypen laden, app-status, en de schermstapel.
 import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
-import { SourceSerif4_400Regular, SourceSerif4_500Medium } from '@expo-google-fonts/source-serif-4';
+import { SourceSerif4_400Regular, SourceSerif4_400Regular_Italic, SourceSerif4_500Medium } from '@expo-google-fonts/source-serif-4';
 import { useFonts } from 'expo-font';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -29,7 +29,7 @@ configureNotifications().catch(() => {});
 export default function RootLayout() {
   const [loaded] = useFonts({
     Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold,
-    SourceSerif4_400Regular, SourceSerif4_500Medium,
+    SourceSerif4_400Regular, SourceSerif4_400Regular_Italic, SourceSerif4_500Medium,
   });
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
@@ -54,7 +54,7 @@ export default function RootLayout() {
 }
 
 function Shell() {
-  const { theme, colors } = useApp();
+  const { isDark, colors } = useApp();
   const { phase } = useLock();
   const locked = phase === 'setup' || phase === 'locked';
   const [intro, setIntro] = useState(true);
@@ -99,7 +99,7 @@ function Shell() {
   }, [colors.bg]);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style={intro ? (theme === 'dark' ? 'light' : 'dark') : locked || theme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={intro ? (isDark ? 'light' : 'dark') : locked || isDark ? 'light' : 'dark'} />
       {/* Zolang de app vergrendeld is, worden de schermen met bedragen niet eens getekend. */}
       {locked ? <LockScreen /> : null}
       {phase === 'loading' ? <Loading /> : null}

@@ -9,8 +9,7 @@ import { useApp } from '../state/app';
 export const SPLASH_MS = 800;  // was 1,2 s: sneller bij je cijfers
 
 export function Splash({ onDone }: { onDone: () => void }) {
-  const { theme } = useApp();
-  const dark = theme === 'dark';
+  const { isDark: dark, colors } = useApp();
   const [progress] = useState(() => new Animated.Value(0));
   const [fade] = useState(() => new Animated.Value(1));
 
@@ -29,7 +28,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
       style={{
         position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10, opacity: fade,
         backgroundColor: dark ? undefined : '#F5F0E6',
-        backgroundImage: dark ? 'radial-gradient(130% 90% at 100% 0%, #4361D6 0%, #2840A8 42%, #141F5A 100%)' : undefined,
+        backgroundImage: dark ? colors.heroBg : undefined,
       }}
     >
       {dark ? <View style={{ position: 'absolute', top: 14, left: 14, right: 14, bottom: 14, borderWidth: 1, borderColor: 'rgba(217,188,130,0.18)', borderRadius: 26 }} /> : null}
@@ -48,7 +47,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           <View style={{ width: 120, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
             <Animated.View style={{ height: '100%', backgroundColor: '#D9BC82', width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
           </View>
-          <T size={12} color="#C4CCEF">Synchroniseren…</T>
+          <T size={12} color={colors.heroMuted}>Synchroniseren…</T>
         </View>
       ) : null}
     </Animated.View>

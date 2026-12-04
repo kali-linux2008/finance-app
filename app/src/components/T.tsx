@@ -10,6 +10,8 @@ type Props = TextProps & {
   size?: number;
   w?: Weight;
   serif?: boolean;
+  /** Schuine serif (alleen met `serif`), bijv. voor de briefing. */
+  italic?: boolean;
   color?: string;
   /** Cijfers even breed (tabular-nums), voor bedragen. */
   num?: boolean;
@@ -17,7 +19,7 @@ type Props = TextProps & {
   style?: TextStyle | TextStyle[];
 };
 
-export function T({ size = 15, w = 400, serif, color, num, lh, style, ...rest }: Props) {
+export function T({ size = 15, w = 400, serif, italic, color, num, lh, style, ...rest }: Props) {
   const c = useColors();
   return (
     <Text
@@ -25,7 +27,7 @@ export function T({ size = 15, w = 400, serif, color, num, lh, style, ...rest }:
       {...rest}
       style={[
         {
-          fontFamily: serif ? (w >= 500 ? font.serifMedium : font.serif) : SANS[w],
+          fontFamily: serif ? (italic ? font.serifItalic : w >= 500 ? font.serifMedium : font.serif) : SANS[w],
           fontSize: size,
           color: color ?? c.ink,
           lineHeight: lh ? size * lh : undefined,
