@@ -34,6 +34,7 @@ HELP = """Meridian-server beheren
   python -m meridian handel maximum 250    dagmaximum voor oefengeld in euro instellen
   python -m meridian handel echtgeld aan   handelen met echt geld toestaan (uit: handel echtgeld uit)
   python -m meridian handel echtgeld maximum 25   dagmaximum voor echt geld
+  python -m meridian handel echtgeld strategie 100   hoogste aankoop per strategie-order (echt geld)
   python -m meridian handel periodiek      periodiek inleggen bekijken (aan / uit / maximum 400)
   (handelssleutel van je echte account: bron trading212-handel --echt / bron okx-handel --echt)
   python -m meridian melding               laatste meldingen tonen (melding test = testmelding)
@@ -323,7 +324,8 @@ def cmd_trade(args: list[str]) -> None:
         kind = "oefengeld" if trading.is_demo(s, broker) else "ECHT GELD"
         print(f"  {'✓' if ok else '·'} {trading.NAMES[broker]:<12} {f'handelssleutel ({kind})' if ok else 'geen handelssleutel'}")
     print(f"\n  Oefengeld: dagmaximum {eur(trading.day_max(s))} · vandaag {eur(trading.used_today(s))}")
-    print(f"  Echt geld: dagmaximum {eur(trading.day_max(s, False))} · vandaag {eur(trading.used_today(s, False))}\n")
+    print(f"  Echt geld: dagmaximum {eur(trading.day_max(s, False))} · vandaag {eur(trading.used_today(s, False))}"
+          f" · strategie hooguit {eur(trading.strategy_max(s))} per order\n")
     rows = s.orders_log(20)
     if not rows:
         print("Nog geen orders.")
@@ -351,6 +353,15 @@ def cmd_live(s: Store, args: list[str]) -> None:
         s.set_setting("trade.daymax.live", max(value, 0))
         print(f"Dagmaximum voor echt geld: {eur(max(value, 0))}.")
         return
+    if args[:1] == ["strategie"]:
+        try:
+            value = parse_amount(args[1])
+        except (IndexError, ValueError):
+            print("Gebruik: python -m meridian handel echtgeld strategie 100")
+            return
+        s.set_setting("trade.strategymax.live", max(value, 0))
+        print(f"Hoogste aankoop per strategie-order met echt geld: {eur(max(value, 0))}.")
+        return
     if args[:1] == ["aan"]:
         print("Hiermee kan de app kopen en verkopen met ECHT GELD, met elke order bevestigd met je vingerafdruk of pincode.")
         print(f"Dagmaximum voor echt geld: {eur(trading.day_max(s, False))} (aanpassen: handel echtgeld maximum <bedrag>).")
@@ -362,7 +373,7 @@ def cmd_live(s: Store, args: list[str]) -> None:
         print("Echt geld staat AAN. Voeg nu een handelssleutel van je echte account toe, bijv.:")
         print("  python -m meridian bron okx-handel --echt")
         return
-    print("Gebruik: python -m meridian handel echtgeld aan | uit | maximum <bedrag>")
+    print("Gebruik: python -m meridian handel echtgeld aan | uit | maximum <bedrag> | strategie <bedrag>")
 
 
 def cmd_plan(s: Store, args: list[str]) -> None:

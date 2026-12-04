@@ -3,9 +3,9 @@ import { connectionSafety, SAFETY_TEXT, seenLabel } from '../security';
 describe('verbinding', () => {
   it('herkent versleutelde en onversleutelde adressen', () => {
     expect(connectionSafety('https://meridian.example.nl')).toBe('https');
-    expect(connectionSafety('http://100.73.31.66:8000')).toBe('tailscale');
+    expect(connectionSafety('http://100.64.10.20:8000')).toBe('tailscale');
     expect(connectionSafety('http://server.tail1234.ts.net:8000')).toBe('tailscale');
-    expect(connectionSafety('http://192.168.2.24:8000')).toBe('lan');
+    expect(connectionSafety('http://192.168.1.20:8000')).toBe('lan');
     expect(connectionSafety('http://10.0.0.5:8000')).toBe('lan');
     expect(connectionSafety('http://172.20.1.1:8000')).toBe('lan');
     expect(connectionSafety('http://100.200.1.1:8000')).toBe('open');

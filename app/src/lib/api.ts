@@ -3,6 +3,7 @@ import type { Category, NamedAmount, Outside, Position, Source } from '../data/s
 import type { ServerManual, ServerOrder } from './rebalance';
 import type { Profile, Strategy, StrategyState } from './strategy';
 import type { Period } from './series';
+import { connectionSafety } from './security';
 import type { Candle, OrderType, Quote, Side } from './trade';
 
 export type ServerConfig = { url: string; token: string };
@@ -63,6 +64,10 @@ export async function checkServer(url: string): Promise<void> {
 }
 
 export async function pairDevice(url: string, code: string, device: string): Promise<string> {
+  // Je sleutel geeft toegang tot handelen. Nooit leesbaar over het open internet sturen.
+  if (connectionSafety(url) === 'open') {
+    throw new Error('Dit adres is onversleuteld via internet. Gebruik je Tailscale-adres (100.…) of een https-adres.');
+  }
   const r = await request<{ token: string }>(`${url}/api/koppel`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
