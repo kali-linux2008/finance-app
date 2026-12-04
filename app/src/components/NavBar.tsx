@@ -20,7 +20,7 @@ export function NavBar() {
   const { openTrade } = useTrade();
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: 16 + insets.bottom, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <View style={{ flex: 1, height: 64, borderRadius: 32, backgroundColor: c.nav, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.22)' }}>
+      <View style={{ flex: 1, height: 64, borderRadius: 32, backgroundColor: c.nav, borderWidth: 1, borderColor: c.rule, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8, boxShadow: '0 12px 32px rgba(0,0,0,0.45)' }}>
         {TABS.map(([id, icon, label]) =>
           id === tab ? (
             <Pressable key={id} onPress={() => goTab(id)} style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: c.navOn, flexDirection: 'row', alignItems: 'center', gap: 6 }}>

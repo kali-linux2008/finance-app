@@ -60,7 +60,7 @@ export const prive: Palette = {
   btnBg: 'linear-gradient(180deg, #EBD3A0, #C9A86A)',
   btnShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 12px 24px -12px rgba(201,168,106,0.6)',
   goldRing: 'inset 0 0 0 1px rgba(201,168,106,0.3)',
-  nav: '#EFE9DC', navIcon: '#7A7366', navOn: '#0C0B08', navOnInk: '#EFE9DC',
+  nav: 'rgba(23,21,15,0.94)', navIcon: '#8A8273', navOn: '#E2C78F', navOnInk: '#1A140A',
   t1: '#1B2240', t1i: '#FFFFFF', t1m: '#B9C2E6',
   t2: '#3A3020', t2i: '#F2E6C8', t2m: '#CDBB8E',
   t3: '#1E2A23', t3i: '#E3EEE6', t3m: '#A9C2B1',
