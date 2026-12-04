@@ -2,6 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getItem, KEYS, setItem } from '../lib/storage';
 import { refreshWidgets } from '../widgets/update';
+import * as ScreenCapture from 'expo-screen-capture';
+import { Platform } from 'react-native';
 import { dark, light, prive, type Palette } from '../theme/tokens';
 import type { Filter } from '../lib/portfolio';
 
@@ -19,6 +21,9 @@ type AppState = {
   setTheme: (t: ThemeName) => void;
   privacy: boolean;
   togglePrivacy: () => void;
+  /** Schermbeveiliging: geen schermafbeeldingen en een leeg plaatje in "recente apps". Standaard aan. */
+  secureScreen: boolean;
+  toggleSecureScreen: () => void;
   toast: string | null;
   say: (msg: string) => void;
   tab: TabName;
@@ -30,9 +35,16 @@ type AppState = {
 
 const Ctx = createContext<AppState | null>(null);
 
+/** FLAG_SECURE op Android: geen schermafbeeldingen of opnames, en geen bedragen in "recente apps". */
+function applySecureScreen(on: boolean) {
+  if (Platform.OS !== 'android') return;
+  (on ? ScreenCapture.preventScreenCaptureAsync('meridian') : ScreenCapture.allowScreenCaptureAsync('meridian')).catch(() => {});
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeName>('prive');
   const [privacy, setPrivacy] = useState(false);
+  const [secureScreen, setSecureScreen] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [tab, setTab] = useState<TabName>('overview');
   const [portfolioView, setView] = useState<PortfolioView>({ group: 'cat', metric: 'dag', filter: 'Alles' });
@@ -57,6 +69,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setItem(KEYS.privacy, next ? 'on' : 'off').then(() => refreshWidgets(null, true)).catch(() => {});
   }, [privacy]);
 
+  // Schermbeveiliging: standaard aan, zoals bij een bank-app. Alleen uit als je dat zelf kiest.
+  useEffect(() => {
+    getItem(KEYS.secureScreen).then((v) => v === 'off' && setSecureScreen(false)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    applySecureScreen(secureScreen);
+  }, [secureScreen]);
+  const toggleSecureScreen = useCallback(() => {
+    const next = !secureScreen;
+    setSecureScreen(next);
+    setItem(KEYS.secureScreen, next ? 'on' : 'off').catch(() => {});
+  }, [secureScreen]);
+
   const say = useCallback((msg: string) => {
     clearTimeout(timer.current);
     setToast(msg);
@@ -70,9 +95,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppState>(() => ({
     theme, isDark: theme !== 'light', colors: PALETTES[theme], setTheme,
-    privacy, togglePrivacy,
+    privacy, togglePrivacy, secureScreen, toggleSecureScreen,
     toast, say, tab, goTab, portfolioView, setPortfolioView,
-  }), [theme, setTheme, privacy, togglePrivacy, toast, say, tab, goTab, portfolioView, setPortfolioView]);
+  }), [theme, setTheme, privacy, togglePrivacy, secureScreen, toggleSecureScreen, toast, say, tab, goTab, portfolioView, setPortfolioView]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

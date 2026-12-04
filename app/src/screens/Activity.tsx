@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/Icon';
-import { FadeUp } from '../components/motion';
+import { FadeUp, GrowBar } from '../components/motion';
 import { T } from '../components/T';
 import { Button, Card, Chip, GoldCaption } from '../components/ui';
 import { useMoney } from '../hooks/useMoney';
@@ -141,9 +141,7 @@ export function Activity() {
                   <T size={13} color={c.muted}>Spaarquote</T>
                   <T serif size={20} num color={rate >= 10 ? c.gold : c.neg}>{rate}%</T>
                 </View>
-                <View style={{ height: 4, borderRadius: 2, backgroundColor: c.line }}>
-                  <View style={{ width: `${Math.max(0, Math.min(rate, 100))}%`, height: '100%', borderRadius: 2, backgroundColor: c.gold }} />
-                </View>
+                <GrowBar key={month} frac={rate / 100} color={c.gold} track={c.line} />
                 <T size={12} color={c.muted}>{saveRateNote(rate)}</T>
               </View>
             ) : null}

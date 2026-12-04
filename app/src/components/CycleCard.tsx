@@ -1,7 +1,8 @@
 // Cyclus-thermometer: waar de S&P 500 en Bitcoin in hun cyclus staan (angst → euforie).
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
+import { Pressy, useReducedMotion } from './motion';
 import { getCycle, type Market } from '../lib/api';
 import { reading, SAMPLE_MARKETS, type Phase } from '../lib/cycle';
 import { num } from '../lib/format';
@@ -73,19 +74,26 @@ export function CycleCard({ full }: { full?: boolean }) {
   return full ? (
     <View style={{ marginHorizontal: 22 }}>{body}</View>
   ) : (
-    <Pressable onPress={() => router.push('/risico')} style={{ marginHorizontal: 16, padding: 18, borderRadius: 4, borderWidth: 1, borderColor: c.line }}>
+    <Pressy onPress={() => router.push('/risico')} style={{ marginHorizontal: 16, padding: 18, borderRadius: 4, borderWidth: 1, borderColor: c.line }}>
       {body}
-    </Pressable>
+    </Pressy>
   );
 }
 
 /** Balk van angst (koel) naar euforie (warm) met een gouden markering. */
 function Gauge({ heat }: { heat: number }) {
   const c = useColors();
+  const still = useReducedMotion();
+  // De stip schuift vanaf "angst" naar zijn plek, zodat je ziet dat het een schaal is.
+  const [k] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(k, { toValue: heat, duration: still ? 0 : 1100, delay: 200, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: false }).start();
+  }, [k, heat, still]);
+  const left = k.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return (
     <View style={{ height: 14, justifyContent: 'center' }} accessibilityLabel={`Thermometer: ${Math.round(heat * 100)} van 100`}>
       <View style={{ height: 4, borderRadius: 2, backgroundImage: `linear-gradient(90deg, ${c.bench}, ${c.pos} 35%, ${c.muted} 65%, ${c.neg})`, opacity: 0.55 }} />
-      <View style={{ position: 'absolute', left: `${heat * 100}%`, marginLeft: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: c.bg, borderWidth: 2, borderColor: c.gold }} />
+      <Animated.View style={{ position: 'absolute', left, marginLeft: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: c.bg, borderWidth: 2, borderColor: c.gold }} />
     </View>
   );
 }

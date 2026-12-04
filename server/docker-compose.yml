@@ -4,7 +4,8 @@ services:
     container_name: meridian
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      # Standaard bereikbaar op je thuisnetwerk. Alleen via Tailscale? Zet in .env: MERIDIAN_LISTEN=100.x.y.z
+      - "${MERIDIAN_LISTEN:-0.0.0.0}:8000:8000"
     volumes:
       # Database + hoofdsleutel. Een volume dat Docker zelf beheert, zodat de rechten altijd kloppen.
       - meridian-data:/app/data

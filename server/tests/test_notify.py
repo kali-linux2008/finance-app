@@ -21,4 +21,5 @@ def test_api_events(store, monkeypatch):
         token = c.post("/api/koppel", json={"code": auth.new_pair_code(store)}).json()["token"]
         h = {"Authorization": f"Bearer {token}"}
         assert c.get("/api/meldingen", headers=h).json()["events"][0]["kind"] == "ok"
-        assert c.get("/api/meldingen?na=1", headers=h).json()["events"] == []
+        # Na id 1 alleen nog de melding dat er een telefoon is gekoppeld.
+        assert [e["title"] for e in c.get("/api/meldingen?na=1", headers=h).json()["events"]] == ["Nieuwe telefoon gekoppeld"]

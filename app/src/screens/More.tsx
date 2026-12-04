@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/Icon';
-import { ScreenIn } from '../components/motion';
+import { Pressy, ScreenIn } from '../components/motion';
 import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
 import { ToggleRow } from '../components/Toggle';
@@ -43,7 +43,7 @@ const GROUPS: [string, Row[]][] = [
 export function More() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { theme, setTheme, privacy, togglePrivacy, say, goTab } = useApp();
+  const { theme, setTheme, privacy, togglePrivacy, secureScreen, toggleSecureScreen, say, goTab } = useApp();
   const { lock, reset, biometricAvailable, biometricEnabled, setBiometricEnabled } = useLock();
   const { server, error, live, profile, sources, unpair } = useData();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -118,14 +118,14 @@ export function More() {
             </View>
             <Card style={{ marginHorizontal: 12, paddingVertical: 4 }}>
               {rows.map(([icon, label, sub, route]) => (
-                <Pressable key={label} onPress={() => router.push(route as never)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 13, paddingHorizontal: 16 }}>
+                <Pressy key={label} onPress={() => router.push(route as never)} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 13, paddingHorizontal: 16 }}>
                   <Icon name={icon} size={22} color={c.gold} />
                   <View style={{ flex: 1 }}>
                     <T size={15} w={600}>{label}</T>
                     <T size={12} color={c.muted} style={{ marginTop: 2 }}>{sub}</T>
                   </View>
                   <Icon name="chevron_right" size={20} color={c.faint} />
-                </Pressable>
+                </Pressy>
               ))}
             </Card>
           </View>
@@ -140,6 +140,7 @@ export function More() {
             <Segmented items={THEME_NAMES} value={theme} onChange={setTheme} />
           </View>
           <ToggleRow label="Privacymodus" sub="Bedragen verbergen" on={privacy} onToggle={togglePrivacy} />
+          <ToggleRow label="Schermbeveiliging" sub="Geen schermafbeeldingen en geen bedragen in recente apps" on={secureScreen} onToggle={toggleSecureScreen} />
           <ToggleRow
             label="Meldingen"
             sub={inExpoGo ? 'In Expo Go alleen als de app open is' : 'Ook als de app dicht is (ongeveer elk kwartier)'}

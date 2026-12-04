@@ -2,11 +2,11 @@
 // Wordt op je server bewaard, zodat elke telefoon (en de widget) hetzelfde ziet.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View, type TextStyle } from 'react-native';
+import { Pressable, TextInput, View, type TextStyle } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { ScreenIn } from '../components/motion';
+import { ScreenIn, Shimmer } from '../components/motion';
 import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
 import { Button, IconButton } from '../components/ui';
@@ -118,8 +118,8 @@ export function BalanceEdit() {
         <T size={16} w={700} style={{ marginLeft: 4 }}>Balans bewerken</T>
       </View>
       {!form ? (
-        <View style={{ padding: 40, alignItems: 'center' }}>
-          {error ? <T size={14} color={c.neg} style={{ textAlign: 'center' }}>{error}</T> : <ActivityIndicator color={c.gold} />}
+        <View style={{ padding: 24 }}>
+          {error ? <T size={14} color={c.neg} style={{ textAlign: 'center' }}>{error}</T> : <Shimmer rows={4} color={c.line} />}
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 + insets.bottom, gap: 28 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

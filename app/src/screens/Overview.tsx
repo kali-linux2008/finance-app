@@ -9,7 +9,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { CycleCard } from '../components/CycleCard';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, greeting } from '../components/LiveStatus';
-import { FadeUp } from '../components/motion';
+import { FadeUp, Pressy } from '../components/motion';
 import { Cap, PriveHero } from '../components/PriveHero';
 import { T } from '../components/T';
 import { UpdateBanner } from '../components/UpdateCard';
@@ -271,14 +271,14 @@ export function Overview() {
       </FadeUp>
 
       <FadeUp index={next()} style={{ marginTop: 34, marginHorizontal: 16 }}>
-        <Pressable onPress={() => goTab('goals')} style={{ padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <Pressy onPress={() => goTab('goals')} style={{ padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <Ring frac={firePct} color={c.gold} track={c.line} ink={c.ink} />
           <View style={{ flex: 1, gap: 4 }}>
             <Cap>Financieel vrij</Cap>
             <T serif size={20} style={{ textTransform: 'capitalize' }}>{reachLabel(fireMonths, live ? new Date() : new Date(2026, 9, 1))}</T>
             <T size={12.5} color={c.muted}>Doel {money(profile.fire)} · {money(profile.monthly)} p/m · {num(profile.returnPct, 0, 1)}% rendement</T>
           </View>
-        </Pressable>
+        </Pressy>
       </FadeUp>
 
       <NetWorthRow positions={positions} outside={outside} />
@@ -301,14 +301,14 @@ export function Overview() {
 function Tile({ label, sub, value, color }: { label: string; sub: string; value: string; color: string }) {
   const c = useColors();
   return (
-    <Pressable onPress={() => router.push('/risico')} style={{ flex: 1, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: c.line, gap: 6 }}>
+    <Pressy onPress={() => router.push('/risico')} style={{ flex: 1, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: c.line, gap: 6 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T size={11} w={600} color={c.goldInk} style={{ letterSpacing: 11 * 0.16, textTransform: 'uppercase' }}>{label}</T>
         <Icon name="chevron_right" size={16} color={c.faint} />
       </View>
       <T serif size={22} num color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
       <T size={11.5} color={c.muted} numberOfLines={2}>{sub}</T>
-    </Pressable>
+    </Pressy>
   );
 }
 
@@ -353,7 +353,7 @@ function NetWorthRow({ positions, outside }: { positions: Position[]; outside: O
   const { money } = useMoney();
   const b = balance(positions, outside);
   return (
-    <Pressable onPress={() => router.push('/balans')} accessibilityRole="button" style={{ marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Pressy onPress={() => router.push('/balans')} style={{ marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 4, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flex: 1, gap: 4 }}>
         <Cap>Netto vermogen</Cap>
         <T serif size={24} num numberOfLines={1} adjustsFontSizeToFit>{money(b.net)}</T>
@@ -362,6 +362,6 @@ function NetWorthRow({ positions, outside }: { positions: Position[]; outside: O
         </T>
       </View>
       <Icon name="chevron_right" size={18} color={c.faint} />
-    </Pressable>
+    </Pressy>
   );
 }

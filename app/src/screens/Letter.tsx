@@ -1,11 +1,11 @@
 // Jaarbrief: je jaar als aandeelhoudersbrief, met de kerncijfers bovenaan zoals in een jaarverslag.
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMarkets } from '../components/CycleCard';
-import { FadeUp, ScreenIn } from '../components/motion';
+import { FadeUp, ScreenIn, Shimmer } from '../components/motion';
 import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
 import { IconButton } from '../components/ui';
@@ -73,8 +73,8 @@ export function Letter() {
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 + insets.bottom }} showsVerticalScrollIndicator={false}>
         {!l ? (
-          <View style={{ padding: 40, alignItems: 'center', gap: 12 }}>
-            {error ? <T size={14} color={c.neg} style={{ textAlign: 'center' }}>{error}</T> : <ActivityIndicator color={c.gold} />}
+          <View style={{ padding: 26 }}>
+            {error ? <T size={14} color={c.neg} style={{ textAlign: 'center' }}>{error}</T> : <Shimmer rows={5} color={c.line} />}
           </View>
         ) : (
           <>

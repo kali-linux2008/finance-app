@@ -1,6 +1,6 @@
 // Server koppelen en de status van je bronnen bekijken.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,9 @@ import { Icon } from '../components/Icon';
 import { ScreenIn } from '../components/motion';
 import { T } from '../components/T';
 import { Button, Card, GoldCaption, IconButton } from '../components/ui';
+import { getDevices, removeDevice, type Device } from '../lib/api';
 import { fmtTime } from '../lib/format';
+import { connectionSafety, SAFETY_TEXT, seenLabel } from '../lib/security';
 import { useMoney } from '../hooks/useMoney';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
@@ -24,6 +26,31 @@ export function ServerScreen() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [devices, setDevices] = useState<Device[] | null>(null);
+
+  useEffect(() => {
+    if (!server) return;
+    let gone = false;
+    getDevices(server).then((r) => !gone && setDevices(r.devices)).catch(() => !gone && setDevices(null));
+    return () => {
+      gone = true;
+    };
+  }, [server]);
+
+  const confirmRemove = (d: Device) => {
+    if (!server) return;
+    const go = () => removeDevice(server, d.id).then((r) => {
+      setDevices(r.devices.map((x) => ({ ...x, current: devices?.find((y) => y.id === x.id)?.current ?? false })));
+      say(`${d.name} ontkoppeld`);
+    }).catch((e: Error) => say(e.message));
+    if (Platform.OS === 'web') return go();
+    Alert.alert(`${d.name} ontkoppelen?`, 'Die telefoon kan daarna niet meer bij je gegevens, tot hij opnieuw wordt gekoppeld met een nieuwe koppelcode.', [
+      { text: 'Annuleren', style: 'cancel' },
+      { text: 'Ontkoppelen', style: 'destructive', onPress: go },
+    ]);
+  };
+  const safety = server ? SAFETY_TEXT[connectionSafety(server.url)] : null;
+  const typedSafety = url ? SAFETY_TEXT[connectionSafety(/^https?:\/\//.test(url) ? url : `http://${url}`)] : null;
 
   const doPair = async () => {
     setBusy(true);
@@ -73,13 +100,16 @@ export function ServerScreen() {
               <TextInput
                 value={url}
                 onChangeText={setUrl}
-                placeholder="192.168.1.20:8000"
+                placeholder="100.73.31.66:8000"
                 placeholderTextColor={c.faint}
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="url"
                 style={input}
               />
+              {typedSafety && !typedSafety.ok ? (
+                <T size={12} lh={1.45} color={c.gold}>{typedSafety.title}. {typedSafety.text}</T>
+              ) : null}
             </View>
             <View style={{ gap: 6 }}>
               <T size={12} w={600} color={c.muted}>Koppelcode (6 cijfers, 10 minuten geldig)</T>
@@ -111,7 +141,39 @@ export function ServerScreen() {
               <T size={13} color={c.muted}>{server.url}</T>
               {asOf ? <T size={12} color={c.muted}>Laatst bijgewerkt om {fmtTime(new Date(asOf * 1000))}</T> : null}
               {error ? <T size={13} color={c.neg}>{error}</T> : null}
+              {safety ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: c.line }}>
+                  <Icon name={safety.ok ? 'lock' : 'error'} size={16} color={safety.ok ? c.pos : c.gold} />
+                  <View style={{ flex: 1 }}>
+                    <T size={13} w={700} color={safety.ok ? c.ink : c.gold}>{safety.title}</T>
+                    <T size={12} lh={1.45} color={c.muted}>{safety.text}</T>
+                  </View>
+                </View>
+              ) : null}
             </Card>
+
+            {devices ? (
+              <>
+                <View style={{ paddingTop: 12, paddingHorizontal: 24, paddingBottom: 4 }}>
+                  <GoldCaption>Gekoppelde telefoons</GoldCaption>
+                </View>
+                <Card style={{ marginHorizontal: 12, paddingVertical: 4 }}>
+                  {devices.map((d) => (
+                    <View key={d.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, paddingLeft: 16, paddingRight: 6 }}>
+                      <Icon name="fingerprint" size={20} color={d.current ? c.gold : c.muted} />
+                      <View style={{ flex: 1 }}>
+                        <T size={15} w={600} numberOfLines={1}>{d.name}{d.current ? ' · deze telefoon' : ''}</T>
+                        <T size={12} color={c.muted} style={{ marginTop: 2 }}>{seenLabel(d.lastSeen)}</T>
+                      </View>
+                      {!d.current ? <IconButton name="delete" size={20} color={c.muted} label={`${d.name} ontkoppelen`} onPress={() => confirmRemove(d)} /> : null}
+                    </View>
+                  ))}
+                </Card>
+                <T size={12} lh={1.45} color={c.faint} style={{ paddingHorizontal: 24 }}>
+                  Telefoon kwijt? Ontkoppel hem hier vanaf een andere telefoon. Een telefoon die een half jaar niets vroeg, wordt vanzelf ontkoppeld.
+                </T>
+              </>
+            ) : null}
 
             <View style={{ paddingTop: 12, paddingHorizontal: 24, paddingBottom: 4 }}>
               <GoldCaption>Bronnen</GoldCaption>
