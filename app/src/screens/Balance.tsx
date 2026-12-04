@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { FadeUp, ScreenIn } from '../components/motion';
+import { FadeUp, GrowBar, Pressy, ScreenIn } from '../components/motion';
 import { Cap } from '../components/PriveHero';
 import { T } from '../components/T';
 import { Button, IconButton } from '../components/ui';
@@ -41,9 +41,7 @@ export function Balance() {
         {/* Verdeling vrij beschikbaar / vastgezet */}
         {b.totalAssets > 0 ? (
           <FadeUp style={{ marginTop: 24, marginHorizontal: 24 }}>
-            <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: c.line }}>
-              <View style={{ width: `${freePct}%`, backgroundColor: c.gold }} />
-            </View>
+            <GrowBar frac={freePct / 100} color={c.gold} track={c.line} height={6} delay={250} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
               <View>
                 <T size={11} color={c.muted}>Vrij beschikbaar</T>
@@ -89,8 +87,8 @@ function Section({ title, total, lines, share: of, debt }: { title: string; tota
         <Cap>{title}</Cap>
         <T size={15} w={700} num color={debt ? c.neg : c.ink}>{debt ? `− ${total}` : total}</T>
       </View>
-      {lines.map((l) => (
-        <View key={l.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line }}>
+      {lines.map((l, i) => (
+        <FadeUp key={l.key} index={i + (debt ? 6 : 2)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <T size={15} w={600} numberOfLines={1}>{l.label}</T>
@@ -102,7 +100,7 @@ function Section({ title, total, lines, share: of, debt }: { title: string; tota
             <T size={15} w={600} num>{money(l.value)}</T>
             {!debt && of > 0 ? <T size={11} num color={c.faint} style={{ marginTop: 2 }}>{share((l.value / of) * 100)}</T> : null}
           </View>
-        </View>
+        </FadeUp>
       ))}
     </FadeUp>
   );
