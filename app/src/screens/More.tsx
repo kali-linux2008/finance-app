@@ -25,6 +25,7 @@ const ROWS: [IconName, string, string, string?][] = [
   ['balance', 'Herbalanceren', 'Doel vs. nu', '/herbalanceren'],
   ['payments', 'Inkomen & dividend', 'Ontvangen en verwacht dividend', '/inkomen'],
   ['summarize', 'Rapporten', 'Maand- en jaaroverzicht', '/rapporten'],
+  ['edit_note', 'Jaarbrief', 'Je jaar als aandeelhoudersbrief', '/jaarbrief'],
   ['insights', 'Inzichten & allocatie', 'Klasse, bron, valuta, spreiding, Box 3', '/inzichten'],
   ['verified', 'Risico & kosten', 'Marktcyclus, stresstest, weerbaarheid, kosten', '/risico'],
   ['account_balance', 'Rabobank-afschrift', 'Saldi bijwerken met een PDF of CSV', '/bank'],
