@@ -23,8 +23,6 @@ export function SpreadCard() {
   if (!s) return null;
 
   const tone = (l: SpreadLevel) => (l === 'goed' ? c.pos : l === 'redelijk' ? c.gold : c.neg);
-  // Rustige reeks van goud naar blauw: rood en groen betekenen elders winst of verlies.
-  const palette = [c.gold, c.bench, c.goldInk, '#5D73C8', '#8C7A55', '#3C4C8C'];
   const shown = s.slices.slice(0, 5);
   const restPct = s.slices.slice(5).reduce((a, x) => a + x.pct, 0);
 
@@ -38,13 +36,13 @@ export function SpreadCard() {
 
       {/* Eén balk, opgedeeld per positie: hoe breder een stuk, hoe meer ervan afhangt. */}
       <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 16, gap: 2 }} accessibilityLabel="Verdeling van je beleggingen per positie">
-        {shown.map((x, i) => <View key={x.tk} style={{ flex: x.pct, backgroundColor: palette[i % palette.length] }} />)}
+        {shown.map((x) => <View key={x.tk} style={{ flex: x.pct, backgroundColor: tone(x.level) }} />)}
         {restPct > 0 ? <View style={{ flex: restPct, backgroundColor: c.line }} /> : null}
       </View>
       <View style={{ marginTop: 12, gap: 8 }}>
-        {shown.map((x, i) => (
+        {shown.map((x) => (
           <Pressable key={x.tk} onPress={() => router.push(`/positie/${x.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette[i % palette.length] }} />
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone(x.level) }} />
             <T size={14} w={600} style={{ width: 52 }}>{x.tk}</T>
             <T size={12.5} color={c.muted} numberOfLines={1} style={{ flex: 1 }}>{x.broad ? 'breed fonds' : x.name}</T>
             <T size={13} num color={c.muted}>{money(x.value)}</T>
@@ -52,6 +50,14 @@ export function SpreadCard() {
           </Pressable>
         ))}
         {restPct > 0 ? <T size={12} color={c.faint}>+ {s.slices.length - 5} kleinere posities · {share(restPct)}</T> : null}
+        <View style={{ flexDirection: 'row', gap: 14, marginTop: 2 }}>
+          {([['goed', 'prima'], ['redelijk', 'groot'], ['geconcentreerd', 'te groot']] as const).map(([l, label]) => (
+            <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tone(l) }} />
+              <T size={11} color={c.muted}>{label}</T>
+            </View>
+          ))}
+        </View>
       </View>
 
       <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: c.rule }}>

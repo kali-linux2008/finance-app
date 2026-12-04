@@ -12,7 +12,8 @@ const BROAD_WEIGHT = 25;
 
 export type SpreadLevel = 'goed' | 'redelijk' | 'geconcentreerd';
 export type SpreadCheck = { id: string; label: string; value: string; level: SpreadLevel; tip: string };
-export type Slice = { id: string; tk: string; name: string; value: number; pct: number; broad: boolean };
+/** `level`: groen = prima, goud = aan de grote kant, rood = te groot. Een breed fonds is altijd prima. */
+export type Slice = { id: string; tk: string; name: string; value: number; pct: number; broad: boolean; level: SpreadLevel };
 
 export type Spread = {
   total: number;
@@ -46,9 +47,14 @@ export function spread(positions: Position[]): Spread | null {
   for (const p of list) {
     const cur = byTk.get(p.tk);
     if (cur) cur.value += p.value;
-    else byTk.set(p.tk, { id: p.id, tk: p.tk, name: p.name, value: p.value, pct: 0, broad: isBroad(p) });
+    else byTk.set(p.tk, { id: p.id, tk: p.tk, name: p.name, value: p.value, pct: 0, broad: isBroad(p), level: 'goed' });
   }
-  const slices = [...byTk.values()].map((s) => ({ ...s, pct: (s.value / total) * 100 })).sort((a, b) => b.value - a.value);
+  const slices = [...byTk.values()]
+    .map((s) => {
+      const pct = (s.value / total) * 100;
+      return { ...s, pct, level: s.broad ? ('goed' as const) : lvl(pct, 10, 20) };
+    })
+    .sort((a, b) => b.value - a.value);
 
   const cryptoPct = (list.filter((p) => p.cat === 'cr').reduce((s, p) => s + p.value, 0) / total) * 100;
   const broadPct = slices.filter((s) => s.broad).reduce((s, x) => s + x.pct, 0);

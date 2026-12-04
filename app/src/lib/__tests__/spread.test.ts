@@ -40,3 +40,13 @@ describe('spreiding', () => {
     expect(spread([pos('RABO', 1000, { cat: 'cash', cls: 'Cash' })])).toBeNull();
   });
 });
+
+test('elke positie krijgt een kleur: breed fonds prima, grote losse positie rood', () => {
+  const s = spread([
+    { id: 'a', tk: 'VWCE', name: 'Vanguard FTSE All-World', cls: 'ETF', cat: 'eq', value: 6000 },
+    { id: 'b', tk: 'BTC', name: 'Bitcoin', cls: 'Crypto', cat: 'cr', value: 2500 },
+    { id: 'c', tk: 'ASML', name: 'ASML', cls: 'Aandeel', cat: 'eq', value: 1500 },
+  ] as never)!;
+  const lv = Object.fromEntries(s.slices.map((x) => [x.tk, x.level]));
+  expect(lv).toEqual({ VWCE: 'goed', BTC: 'geconcentreerd', ASML: 'redelijk' });
+});
