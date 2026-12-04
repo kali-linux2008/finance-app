@@ -16,6 +16,8 @@ import { configureNotifications, onNotificationTap } from '../lib/alerts';
 import { Loading } from '../screens/Loading';
 import { LockScreen } from '../screens/LockScreen';
 import { Splash } from '../screens/Splash';
+import { Welcome } from '../screens/Welcome';
+import { getItem, KEYS, setItem } from '../lib/storage';
 import { AppProvider, useApp } from '../state/app';
 import { DataProvider } from '../state/data';
 import { LockProvider, useLock } from '../state/lock';
@@ -57,6 +59,26 @@ function Shell() {
   const locked = phase === 'setup' || phase === 'locked';
   const [intro, setIntro] = useState(true);
   const introDone = useCallback(() => setIntro(false), []);
+  // Welkom (naam en server) na de eerste keer pincode kiezen of na "App resetten".
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (phase !== 'open') return;
+    let gone = false;
+    Promise.all([getItem(KEYS.welcomed), getItem(KEYS.server)])
+      .then(([done, server]) => {
+        if (gone || done) return;
+        if (server) setItem(KEYS.welcomed, '1').catch(() => {});  // al gekoppeld (update van een oudere versie)
+        else setWelcome(true);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [phase]);
+  const welcomeDone = useCallback(() => {
+    setWelcome(false);
+    setItem(KEYS.welcomed, '1').catch(() => {});
+  }, []);
   // Tik op een melding: dat scherm openen, maar pas na het ontgrendelen.
   const [pending, setPending] = useState<string | null>(null);
   useEffect(() => {
@@ -81,7 +103,8 @@ function Shell() {
       {/* Zolang de app vergrendeld is, worden de schermen met bedragen niet eens getekend. */}
       {locked ? <LockScreen /> : null}
       {phase === 'loading' ? <Loading /> : null}
-      {phase === 'open' ? (
+      {phase === 'open' && welcome ? <Welcome onDone={welcomeDone} /> : null}
+      {phase === 'open' && !welcome ? (
         // Eigen inschuif-animatie per scherm, daarom geen animatie van de stapel zelf.
         <Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.bg } }} />
       ) : null}

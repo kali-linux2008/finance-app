@@ -1,5 +1,5 @@
 // Activiteit: geld per maand uit je bankafschrift. Puur (geen React), zodat het te testen is.
-import type { BankCategory, BankMonth, BankTx } from './api';
+import type { BankCategory, BankMonth, BankTx, Spending } from './api';
 
 export const FILTERS: [string, string, BankCategory[] | null][] = [
   ['alles', 'Alles', null],
@@ -43,7 +43,7 @@ export function topSpending(txs: BankTx[], n = 5) {
 }
 
 /** Voorbeeld voor als er geen server is. */
-export function sampleActivity(): { months: BankMonth[]; txs: BankTx[] } {
+export function sampleActivity(): { months: BankMonth[]; txs: BankTx[]; spending: Spending[] } {
   const months: BankMonth[] = [
     { month: '2026-10', t212: 375, okx: 125, abo: 0, eigen: 0, in: 2210, uit: -1184 },
     { month: '2026-09', t212: 375, okx: 125, abo: 0, eigen: 0, in: 2190, uit: -1312 },
@@ -61,5 +61,10 @@ export function sampleActivity(): { months: BankMonth[]; txs: BankTx[] } {
     t('2026-10-15', 2210, 'Werkgever BV', 'in', 'Salaris oktober'), t('2026-10-12', -89, 'Menzis', 'uit', 'Zorgverzekering'),
     t('2026-10-08', -27.5, 'Shell', 'uit'), t('2026-10-03', -950, 'Woonstichting', 'uit', 'Huur'),
   ];
-  return { months, txs };
+  const spending: Spending[] = [
+    { group: 'wonen', name: 'Wonen', amount: 950 }, { group: 'boodschappen', name: 'Boodschappen', amount: 107.1 },
+    { group: 'verzekering', name: 'Verzekeringen', amount: 89 }, { group: 'vervoer', name: 'Vervoer', amount: 27.5 },
+    { group: 'abonnement', name: 'Abonnementen', amount: 14.99 },
+  ];
+  return { months, txs, spending };
 }

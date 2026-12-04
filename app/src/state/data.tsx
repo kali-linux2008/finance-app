@@ -35,7 +35,7 @@ type DataState = Holdings & {
   markSeen: () => void;
   /** Nieuwere app-versie op de server, of null als deze app de nieuwste is. */
   update: AppBuild | null;
-  pair: (url: string, code: string) => Promise<void>;
+  pair: (url: string, code: string) => Promise<ServerConfig>;
   unpair: () => Promise<void>;
   /** Naam en doelen; met server van de server, anders het voorbeeld uit het ontwerp. */
   profile: UserProfile;
@@ -141,6 +141,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setHoldings(null);
     setError(null);
     setServer(cfg);
+    return cfg;
   }, []);
 
   const setProfile = useCallback(async (change: Partial<UserProfile>) => {

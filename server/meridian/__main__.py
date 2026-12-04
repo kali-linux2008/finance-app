@@ -44,6 +44,7 @@ HELP = """Meridian-server beheren
   python -m meridian bank wis tot 2024-12-31   oude banktransacties weghalen (saldi blijven staan)
   python -m meridian rendement             nu waard vs. ingelegd per broker (start t212 5000 = eerdere stortingen)
   python -m meridian herbalanceren         doelverdeling en advies (doel aandelen 70 crypto 20 cash 10 goud 0 · bijkopen 375)
+  python -m meridian box3                  vermogen op 1 januari en schatting · box3 tarieven <jaar> … (zelf invullen)
   python -m meridian strategie             BTC-ladder bekijken · strategie stop = alles pauzeren (noodstop)
   python -m meridian apparaten             gekoppelde telefoons tonen (apparaten weg 2 = één ontkoppelen)
   python -m meridian ontkoppel             alle telefoons ontkoppelen
@@ -538,6 +539,38 @@ def cmd_bank(args: list[str]) -> None:
     print("\nControleren hoe alles is ingedeeld: python -m meridian bank tegenpartijen")
 
 
+def cmd_box3(args: list[str]) -> None:
+    """box3 [jaar] · box3 tarieven <jaar> heffingsvrij <€> sparen <%> overig <%> tarief <%>"""
+    from . import yearly
+
+    s = Store()
+    if args[:1] == ["tarieven"]:
+        try:
+            year = int(args[1])
+            kv = dict(zip(args[2::2], (float(x.replace(",", ".")) for x in args[3::2])))
+            p = yearly.set_params(s, year, kv["heffingsvrij"], kv["sparen"], kv["overig"], kv["tarief"])
+        except (IndexError, KeyError, ValueError) as e:
+            print("Mislukt:", e if isinstance(e, ValueError) and str(e).startswith("Een") else
+                  "gebruik: box3 tarieven <jaar> heffingsvrij <€> sparen <%> overig <%> tarief <%>  (cijfers van belastingdienst.nl)")
+            return
+        print(f"Opgeslagen voor {year}: heffingsvrij {eur(p['free'])}, sparen {p['bank']}%, overig {p['other']}%, tarief {p['rate']}%.")
+        return
+    year = int(args[0]) if args and args[0].isdigit() else datetime.now(config.TZ).year
+    b = yearly.box3(s, year)
+    if not b["peil"]:
+        print(f"Nog geen vermogen op 1 januari {year} bekend. De server legt het vast op 1 januari.")
+    else:
+        p = b["peil"]
+        split = f" (sparen {eur(p['bank'])}, overig {eur(p['other'])})" if p.get("bank") is not None else " (niet uitgesplitst)"
+        print(f"Vermogen op 1 januari {year}: {eur(p['total'])}{split}{'' if p.get('exact') else ' · benadering'}")
+    if not b["params"]:
+        print(f"Nog geen tarieven voor {year}. Zoek ze op bij belastingdienst.nl en vul in:")
+        print(f"  python -m meridian box3 tarieven {year} heffingsvrij <€> sparen <%> overig <%> tarief <%>")
+    elif b["estimate"]:
+        e = b["estimate"]
+        print(f"Geschatte Box 3-belasting {year}: {eur(e['belasting'])} (belastbaar {eur(e['belastbaar'])} × {e['effectief']}% × tarief)")
+
+
 def cmd_strategy(args: list[str]) -> None:
     """strategie · strategie stop (alles pauzeren) · strategie start <id>"""
     from . import strategy
@@ -765,6 +798,8 @@ def main(argv: list[str]) -> None:
         cmd_bank(args)
     elif cmd == "herbalanceren":
         cmd_rebalance(args)
+    elif cmd == "box3":
+        cmd_box3(args)
     elif cmd == "strategie":
         cmd_strategy(args)
     elif cmd == "handel":

@@ -17,15 +17,15 @@ import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import { useLock } from '../state/lock';
 
-// Vierde waarde: het scherm. Rijen zonder scherm zie je alleen in het voorbeeld (ze komen later).
+// Vierde waarde: het scherm. Een rij zonder scherm zie je alleen in het voorbeeld.
 const ROWS: [IconName, string, string, string?][] = [
   ['pending_actions', 'Lopende orders', 'Orders en strategieën (BTC-ladder)', '/orders'],
   ['autorenew', 'Periodiek inleggen', 'Plannen, pauzeren, historie', '/periodiek'],
   ['star', 'Volglijst', 'Koersen volgen en koersalerts', '/volglijst'],
   ['balance', 'Herbalanceren', 'Doel vs. nu', '/herbalanceren'],
-  ['calendar_month', 'Dividendkalender', 'Ex- en uitbetaaldata'],
-  ['summarize', 'Rapporten', 'Maand- en jaaroverzicht'],
-  ['insights', 'Inzichten & allocatie', 'Regio, valuta, kosten, Box 3'],
+  ['payments', 'Inkomen & dividend', 'Ontvangen en verwacht dividend', '/inkomen'],
+  ['summarize', 'Rapporten', 'Maand- en jaaroverzicht', '/rapporten'],
+  ['insights', 'Inzichten & allocatie', 'Klasse, bron, valuta, spreiding, Box 3', '/inzichten'],
   ['account_balance', 'Rabobank-afschrift', 'Saldi bijwerken met een PDF of CSV', '/bank'],
   ['notifications', 'Meldingen', 'Alle meldingen van je server', '/meldingen'],
   ['tune', 'Meldingen instellen', 'Welke meldingen je krijgt', '/meldingen-instellen'],

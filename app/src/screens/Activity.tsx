@@ -9,10 +9,12 @@ import { T } from '../components/T';
 import { Button, Card, Chip, GoldCaption } from '../components/ui';
 import { useMoney } from '../hooks/useMoney';
 import { byDay, FILTERS, monthName, sampleActivity, topSpending, totals } from '../lib/activity';
-import { getBankSummary, getBankTransactions, type BankCategory, type BankMonth, type BankTx } from '../lib/api';
-import { fmtDayMonth } from '../lib/format';
+import { getBankMonth, getBankSummary, type BankCategory, type BankMonth, type BankTx, type Spending } from '../lib/api';
+import { fmtDayMonth, share } from '../lib/format';
 import { useColors } from '../state/app';
 import { useData } from '../state/data';
+
+const SPEND_COLORS = ['#6C80E0', '#C9A15A', '#7E9C8A', '#B07AA1', '#5FA8A0', '#A08A62', '#D98C6A', '#8A8A8A', '#9AA5D8'];
 
 const ICONS: Record<BankCategory, IconName> = {
   t212: 'candlestick_chart', okx: 'currency_exchange', abo: 'autorenew', eigen: 'sync_alt', in: 'south_east', uit: 'north_east',
@@ -27,6 +29,7 @@ export function Activity() {
   const [months, setMonths] = useState<BankMonth[] | null>(sample?.months ?? null);
   const [month, setMonth] = useState<string | null>(sample?.months[0].month ?? null);
   const [txs, setTxs] = useState<BankTx[] | null>(sample?.txs ?? null);
+  const [spending, setSpending] = useState<Spending[]>(sample?.spending ?? []);
   const [filter, setFilter] = useState('alles');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -54,8 +57,12 @@ export function Activity() {
   useEffect(() => {
     if (!live || !server || !month) return;
     let gone = false;
-    getBankTransactions(server, month)
-      .then((t) => !gone && setTxs(t))
+    getBankMonth(server, month)
+      .then((r) => {
+        if (gone) return;
+        setTxs(r.transactions);
+        setSpending(r.spending);
+      })
       .catch((e) => !gone && setError((e as Error).message));
     return () => {
       gone = true;
@@ -124,6 +131,27 @@ export function Activity() {
               <T size={13} w={700} num color={sum.left >= 0 ? c.pos : c.neg}>{signed(sum.left)}</T>
             </View>
           </Card>
+
+          {spending.length ? (
+            <>
+              <View style={{ paddingTop: 22, paddingHorizontal: 24, paddingBottom: 10 }}>
+                <GoldCaption>Uitgaven per soort</GoldCaption>
+              </View>
+              <Card style={{ marginHorizontal: 16, padding: 16, gap: 10 }}>
+                <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: c.surface2 }}>
+                  {spending.map((g, i) => <View key={g.group} style={{ width: `${(g.amount / Math.max(sum.spent, 1)) * 100}%`, backgroundColor: SPEND_COLORS[i % SPEND_COLORS.length] }} />)}
+                </View>
+                {spending.map((g, i) => (
+                  <View key={g.group} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: SPEND_COLORS[i % SPEND_COLORS.length] }} />
+                    <T size={14} style={{ flex: 1 }}>{g.name}</T>
+                    <T size={13} color={c.muted} num>{share(sum.spent ? (g.amount / sum.spent) * 100 : 0)}</T>
+                    <T size={14} w={600} num style={{ minWidth: 86, textAlign: 'right' }}>{money(g.amount, true)}</T>
+                  </View>
+                ))}
+              </Card>
+            </>
+          ) : null}
 
           {top.length ? (
             <>

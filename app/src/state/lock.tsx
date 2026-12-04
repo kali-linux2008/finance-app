@@ -34,7 +34,7 @@ type LockState = {
 };
 
 const Ctx = createContext<LockState | null>(null);
-const LOADING_MS = 1500;
+const LOADING_MS = 700;  // kort laadscherm na ontgrendelen (was 1,5 s)
 
 async function hash(salt: string, pin: string): Promise<string> {
   return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
@@ -146,7 +146,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(async () => {
     clearTimeout(loadingTimer.current);
-    const keys = [KEYS.pin, KEYS.failures, KEYS.biometric, KEYS.notify, KEYS.lastEvent, KEYS.seenEvent, KEYS.privacy, KEYS.widget, KEYS.profile, KEYS.server];
+    const keys = [KEYS.pin, KEYS.failures, KEYS.biometric, KEYS.notify, KEYS.lastEvent, KEYS.seenEvent, KEYS.privacy, KEYS.widget, KEYS.profile, KEYS.server, KEYS.welcomed];
     await Promise.all(keys.map((k) => deleteItem(k).catch(() => {})));
     setFailures({ n: 0, at: 0 });
     setEnabled(true);
