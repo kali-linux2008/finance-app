@@ -105,7 +105,7 @@ export function BalanceEdit() {
     }
   };
 
-  const input: TextStyle = { height: 44, borderRadius: 4, borderWidth: 1, borderColor: c.line, paddingHorizontal: 12, color: c.ink, fontSize: 15, backgroundColor: c.surface };
+  const input: TextStyle = { height: 48, borderRadius: 12, borderWidth: 1, borderColor: c.line, paddingHorizontal: 12, color: c.ink, fontSize: 15, backgroundColor: c.surface };
   const money = (value: string, onChange: (v: string) => void, label: string, width = 130) => (
     <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="€ 0" placeholderTextColor={c.faint} accessibilityLabel={label}
       style={{ ...input, width, textAlign: 'right' }} />
