@@ -306,6 +306,31 @@ Soorten: `t212`, `okx`, `abo` (abonnementen), `eigen`, `in`, `uit`. Een regel ka
 
 Een overzicht van alle opdrachten staat in [OPDRACHTEN.md](OPDRACHTEN.md).
 
+## Beveiliging
+
+Wat Meridian zelf al doet:
+
+- **Koppelen** gaat met een eenmalige code van 6 cijfers, 10 minuten geldig. Na 5 foute pogingen vervallen alle open codes, en na 10 pogingen vanaf één adres moet je 10 minuten wachten.
+- **Elke nieuwe telefoon** geeft een melding ("Nieuwe telefoon gekoppeld"). Was jij het niet, ontkoppel hem dan in de app via **Meer → Server → Gekoppelde telefoons**.
+- **Sleutels van telefoons** staan alleen als hash op de server. Een telefoon die een half jaar niets vroeg, wordt vanzelf ontkoppeld. Na 30 verzoeken met een foute sleutel vanaf één adres volgt een pauze.
+- **API-sleutels van brokers** staan versleuteld op de server, met een eigen hoofdsleutel in het Docker-volume.
+- De server draait **niet als beheerder (root)** en stuurt strenge headers mee: geen cache, geen frames en geen verwijzingen naar buiten.
+- In de app staan de pincode en de koppeling in de **versleutelde opslag** van Android (Keystore). Na een minuut op de achtergrond vraagt de app opnieuw om je pincode. **Schermbeveiliging** staat standaard aan: geen schermafbeeldingen en geen bedragen in het overzicht van recente apps.
+
+Wat jij kunt doen:
+
+1. **Gebruik Tailscale (of HTTPS)**. Over je thuis-wifi gaat de verbinding anders onversleuteld. De app waarschuwt daarvoor bij **Meer → Server**.
+2. **Alleen via Tailscale bereikbaar.** Zet in `server/.env` je Tailscale-adres en herstart de server:
+   ```bash
+   echo "MERIDIAN_LISTEN=100.73.31.66" >> .env && docker compose up -d
+   ```
+   Daarna kan niemand op je thuisnetwerk de server nog bereiken, alleen je eigen apparaten in Tailscale.
+3. **HTTPS met een echt certificaat**, gratis via Tailscale:
+   ```bash
+   sudo tailscale serve --bg --https=443 http://127.0.0.1:8000
+   ```
+   Koppel de app daarna met `https://<naam-van-je-server>.<jouw-tailnet>.ts.net`.
+
 ## Bijwerken
 
 ```bash

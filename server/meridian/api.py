@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import (__version__, alerts, appupdate, auth, banktx, benchmark, config, digest, income, maintenance, notify, performance, plans, portfolio, prices,
                profile, rebalance, reminders, returns, strategy, trading, yearly)
@@ -53,7 +53,7 @@ app = FastAPI(title="Meridian", version=__version__, lifespan=lifespan, docs_url
 
 # Alleen voor testen met de webversie van de app; de telefoon-app heeft dit niet nodig.
 if origins := os.environ.get("MERIDIAN_CORS_ORIGINS"):
-    app.add_middleware(CORSMiddleware, allow_origins=origins.split(","), allow_methods=["GET", "POST", "PUT"], allow_headers=["Authorization", "Content-Type"])
+    app.add_middleware(CORSMiddleware, allow_origins=origins.split(","), allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 
 
 MAX_BODY = 6_000_000  # ruim genoeg voor een Rabo-CSV; grotere verzoeken weigeren we meteen
@@ -71,6 +71,11 @@ async def safety(request, call_next):
     response.headers.setdefault("Cache-Control", "no-store")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Dit is een API, geen website: niets laden, niet in een frame, geen camera/locatie.
+    response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     return response
 
 
@@ -82,10 +87,22 @@ def client() -> httpx.AsyncClient:
     return state["client"]
 
 
-def device(authorization: str = Header(default=""), s: Store = Depends(store)) -> None:
+# Te veel foute sleutels of koppelcodes vanaf één adres: even pauze (429), zodat raden geen zin heeft.
+PAIR_LIMIT = auth.RateLimit(10, 600)
+BAD_TOKEN_LIMIT = auth.RateLimit(30, 600)
+
+
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+def device(request: Request, authorization: str = Header(default=""), s: Store = Depends(store)) -> None:
     token = authorization.removeprefix("Bearer ").strip()
-    if not token or not auth.check_token(s, token):
-        raise HTTPException(401, "Niet gekoppeld. Koppel de app opnieuw met een koppelcode.")
+    if token and len(token) <= 200 and auth.check_token(s, token):
+        return
+    if not BAD_TOKEN_LIMIT.hit(_ip(request)):
+        raise HTTPException(429, "Te veel pogingen. Probeer het over 10 minuten opnieuw.")
+    raise HTTPException(401, "Niet gekoppeld. Koppel de app opnieuw met een koppelcode.")
 
 
 @app.get("/api/health")
@@ -100,16 +117,33 @@ def health() -> dict:
 
 
 class PairBody(BaseModel):
-    code: str
-    device: str = "telefoon"
+    code: str = Field(max_length=20)
+    device: str = Field(default="telefoon", max_length=60)
 
 
 @app.post("/api/koppel")
-def pair(body: PairBody, s: Store = Depends(store)) -> dict:
+def pair(body: PairBody, request: Request, s: Store = Depends(store)) -> dict:
+    if not PAIR_LIMIT.hit(_ip(request)):
+        raise HTTPException(429, "Te veel pogingen. Probeer het over 10 minuten opnieuw.")
     token = auth.redeem_pair_code(s, body.code, body.device)
     if not token:
         raise HTTPException(403, "Koppelcode onjuist of verlopen. Maak een nieuwe op de server.")
+    # Altijd laten weten: was jij dit niet, dan zie je het meteen en ontkoppel je hem.
+    name = " ".join(body.device.split())[:60] or "telefoon"
+    notify.add(s, "Nieuwe telefoon gekoppeld", f"{name} heeft nu toegang tot Meridian. Was jij dit niet? Ontkoppel hem via Meer → Server.", "warning")
     return {"token": token}
+
+
+@app.get("/api/apparaten", dependencies=[Depends(device)])
+def get_devices(authorization: str = Header(default=""), s: Store = Depends(store)) -> dict:
+    return {"devices": auth.devices(s, authorization.removeprefix("Bearer ").strip())}
+
+
+@app.delete("/api/apparaten/{ident}", dependencies=[Depends(device)])
+def delete_device(ident: str, s: Store = Depends(store)) -> dict:
+    if not auth.remove_device(s, ident):
+        raise HTTPException(404, "Die telefoon is niet (meer) gekoppeld.")
+    return {"devices": auth.devices(s)}
 
 
 @app.get("/api/portfolio", dependencies=[Depends(device)])

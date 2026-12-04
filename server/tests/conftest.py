@@ -24,6 +24,9 @@ def clear_caches():
     trading212._meta.clear()
     portfolio._cache.clear()
     trezor._preferred = None
+    from meridian import api
+    api.PAIR_LIMIT.clear()
+    api.BAD_TOKEN_LIMIT.clear()
     yield
 
 
