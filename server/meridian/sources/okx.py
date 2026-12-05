@@ -93,6 +93,10 @@ async def find_domain(client: httpx.AsyncClient, secret: dict) -> str:
                    "Maakte je hem in de demo-omgeving, voeg dan --demo toe.", WRONG_REGION) from last
 
 
+# Stablecoins volgen de dollar of euro: dat is cash bij je broker, geen crypto-belegging.
+CASH = ("EUR", "USDC", "USDT", "EURC", "DAI", "FDUSD", "PYUSD")
+
+
 async def balances(client: httpx.AsyncClient, secret: dict) -> dict[str, float]:
     """Hoeveelheid per munt, handelsaccount en fundingaccount bij elkaar opgeteld."""
     total: dict[str, float] = {}
@@ -119,7 +123,7 @@ async def fetch(client: httpx.AsyncClient, secret: dict) -> SourceResult:
         if value < MIN_VALUE:
             continue
         value_before += value / (1 + day / 100)
-        cash = ccy in ("EUR",)
+        cash = ccy in CASH  # euro en stablecoins: geld dat wacht, geen belegging
         res.positions.append(Position(
             id=f"okx-{ccy}", tk=ccy, name=NAMES.get(ccy, ccy), cls="Cash" if cash else "Crypto",
             cat="cash" if cash else "cr", src=name, value=round(value, 2), tile=4 if cash else 2,

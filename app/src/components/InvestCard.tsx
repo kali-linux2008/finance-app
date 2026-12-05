@@ -71,6 +71,9 @@ export function InvestCard() {
   // Winst op wat je erin stopte, alleen over posities waarvan de aankoopprijs bekend is.
   const known = mine.filter((p) => p.cost);
   const gain = known.length ? known.reduce((s, p) => s + p.value - (p.cost ?? 0), 0) : null;
+  // Waar de aankoopprijs onbekend is (vaak crypto), zeggen we eerlijk dat die niet meetelt.
+  const unknown = mine.filter((p) => !p.cost);
+  const missing = !unknown.length ? '' : unknown.every((p) => p.cat === 'cr') ? 'crypto' : unknown.length === 1 ? unknown[0].tk : `${unknown.length} posities`;
   const hasBench = !!d && d.sp.length === d.inv.length && d.sp.length > 1;
   const i = d ? scrubIndex(scrub, d.inv.length) : null;
   const upto = (arr: number[]) => arr.slice(0, (i ?? arr.length - 1) + 1);
@@ -104,7 +107,7 @@ export function InvestCard() {
       <T serif size={30} num style={{ marginTop: 12 }}>{money(value)}</T>
       <T size={12.5} color={c.muted} style={{ marginTop: 4 }}>
         Aandelen, ETF&apos;s en crypto
-        {gain != null ? <T size={12.5} w={700} num color={gain >= 0 ? c.pos : c.neg}>{`  ·  ${gain >= 0 ? '+' : MINUS}${money(Math.abs(gain))} winst op je inleg`}</T> : null}
+        {gain != null ? <T size={12.5} w={700} num color={gain >= 0 ? c.pos : c.neg}>{`  ·  ${gain >= 0 ? '+' : MINUS}${money(Math.abs(gain))} ${gain >= 0 ? 'winst' : 'verlies'}${missing ? ` (zonder ${missing})` : ''}`}</T> : null}
       </T>
 
       {brokerCash > 1 ? (
