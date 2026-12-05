@@ -15,6 +15,7 @@ fondsbeheerders hun prestaties ook, en is de vergelijking met de S&P 500 eerlijk
 from datetime import datetime
 
 from . import banktx, config
+from .sources import trading212
 from .models import Position
 from .store import Store
 
@@ -37,11 +38,19 @@ def broker_cash(positions: list[Position]) -> float:
 
 
 def flows(store: Store) -> list[tuple[float, float]]:
-    """Inleg naar je brokers als (tijdstip, bedrag): positief = erin gestort, negatief = eruit gehaald."""
+    """Inleg naar je brokers als (tijdstip, bedrag): positief = erin gestort, negatief = eruit gehaald.
+
+    Trading 212 houdt zelf bij wat er gestort en opgenomen is (ook betalen met de Trading 212-kaart
+    en storten met een creditcard). Weten we dat, dan gebruiken we dat in plaats van je bankafschrift."""
     own, user_rules = banktx.own_ibans(store), banktx.rules(store)
     out = []
+    t212 = trading212.flows(store)
+    skip = ("t212", "abo") if t212 is not None else ()
+    for when, amount in t212 or []:
+        out.append((datetime.fromisoformat(when.replace("Z", "+00:00")).timestamp(), amount))
     for t in store.bank_tx():
-        if banktx.categorize(t, own, user_rules) in FLOW_CATS:
+        cat = banktx.categorize(t, own, user_rules)
+        if cat in FLOW_CATS and cat not in skip:
             day = datetime.fromisoformat(t["date"]).replace(hour=12, tzinfo=config.TZ)
             out.append((day.timestamp(), -t["amount"]))  # geld van de bank af = inleg erbij
     return sorted(out)

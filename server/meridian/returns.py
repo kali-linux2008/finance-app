@@ -5,6 +5,7 @@ De stortingen komen uit je Rabo-CSV (zie banktx.py). Wat je vóór je eerste CSV
 """
 
 from . import banktx
+from .sources import trading212
 from .store import Store
 
 BROKERS = {"t212": "Trading 212", "okx": "OKX"}
@@ -39,7 +40,12 @@ def broker_values(positions: list[dict]) -> dict[str, float]:
 
 def compute(store: Store, positions: list[dict]) -> dict:
     deposits = banktx.summary(store, months=1)["invested"]
+    if (t212 := trading212.flows(store)) is not None:
+        # Wat Trading 212 zelf als gestort en opgenomen telt (ook kaartbetalingen), niet je bankafschrift.
+        deposits = {**deposits, "t212": round(sum(a for _, a in t212), 2), "abo": 0.0}
     base = start(store)
+    if t212 is not None:
+        base["t212"] = 0.0  # de geschiedenis van Trading 212 gaat terug tot je eerste storting
     values = broker_values(positions)
     rows = []
     for k, name in BROKERS.items():
