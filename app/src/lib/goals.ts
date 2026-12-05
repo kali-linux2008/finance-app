@@ -2,11 +2,14 @@
 const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
 /** Aantal maanden tot `target` (max. 60 jaar). */
+/** Groei per maand bij een rendement per jaar: 7% per jaar is 0,565% per maand, niet 7/12 = 0,583%. */
+export const monthFactor = (yearlyPct: number) => (1 + yearlyPct / 100) ** (1 / 12);
+
 export function monthsToTarget(start: number, monthly: number, yearlyPct: number, target: number): number {
   let v = start;
   let m = 0;
   while (v < target && m < 720) {
-    v = v * (1 + yearlyPct / 1200) + monthly;
+    v = v * monthFactor(yearlyPct) + monthly;
     m++;
   }
   return m;
@@ -26,7 +29,7 @@ export function projection(start: number, monthly: number, yearlyPct: number, ta
   let v = start;
   const cap = Math.min(monthsToTarget(start, monthly, yearlyPct, target) + 12, 480);
   for (let m = 0; m < cap; m++) {
-    v = v * (1 + yearlyPct / 1200) + monthly;
+    v = v * monthFactor(yearlyPct) + monthly;
     out.push(v);
   }
   return out;

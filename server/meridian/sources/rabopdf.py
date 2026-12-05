@@ -167,3 +167,39 @@ def _with_seq(txs: list[dict]) -> list[dict]:
         rows.append({"iban": t["iban"], "seq": seq, "date": t["date"], "amount": round(t["amount"], 2),
                      "counter_iban": t["counter_iban"], "counter_name": t["counter_name"], "descr": descr})
     return rows
+
+
+# ---------------------------------------------------------------- creditcard
+
+CARD_NR = re.compile(r"Kaartnummer\s+\*{4} \*{4} \*{4} (\d{4})")
+CARD_PERIOD = re.compile(r"Periode\s+(\d\d-\d\d-\d{4})\s+t/m\s+(\d\d-\d\d-\d{4})")
+CARD_TX = re.compile(r"^\s*(\d\d-\d\d-\d{4})\s+(.*?)\s{2,}(-?[\d.]+,\d\d)\s*$")
+
+
+def is_card(text: str) -> bool:
+    return "Transactieoverzicht" in text and bool(CARD_NR.search(text))
+
+
+def parse_card(text: str) -> tuple[dict, list[dict]]:
+    """Transactieoverzicht van een Rabo-creditcard: ({last4, owed, date}, [transacties]).
+
+    Wat je met de kaart betaalt, schrijft de bank later in één keer af van je betaalrekening.
+    Tot dan is het een schuld (`owed`). Een storting bij je broker via de kaart (bijv. Google Pay
+    naar Trading 212) telt zo ook mee als inleg, net als een overboeking van je bank.
+    """
+    if not is_card(text):
+        raise PdfError("Dit is geen transactieoverzicht van een Rabo-creditcard.")
+    last4 = CARD_NR.search(text).group(1)
+    period = CARD_PERIOD.search(text)
+    end = _iso(period.group(2)) if period else None
+    acct = f"CARD{last4}"
+    txs = []
+    for line in text.split("\n"):
+        m = CARD_TX.match(line)
+        if not m or "Periode" in line:
+            continue
+        name = " ".join(m.group(2).split())[:70]
+        txs.append({"iban": acct, "amount": _amount(m.group(3).lstrip("-")) * (-1 if m.group(3).startswith("-") else 1),
+                    "counter_iban": None, "counter_name": name or None, "descr": [], "date": _iso(m.group(1))})
+    owed = round(-sum(t["amount"] for t in txs), 2)
+    return {"last4": last4, "owed": max(owed, 0.0), "date": end or max((t["date"] for t in txs), default=None)}, _with_seq(txs)

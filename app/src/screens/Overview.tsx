@@ -22,30 +22,30 @@ import { getPerformance, getRebalance } from '../lib/api';
 import { balance } from '../lib/balance';
 import { initials, MINUS, num, pct, share } from '../lib/format';
 import { monthsToTarget, reachLabel } from '../lib/goals';
-import { allocationVsTarget, briefing, metrics, type Metrics } from '../lib/metrics';
+import { allocationVsTarget, briefing, metrics, metricsFromPoints, type Metrics } from '../lib/metrics';
 import { fundCosts, worstCase } from '../lib/risk';
 import type { Targets } from '../lib/rebalance';
+import { gainOf, marketState } from '../lib/market';
 import { investSeries } from '../lib/series';
 import { useMoney } from '../hooks/useMoney';
 import { useApp, useColors } from '../state/app';
 import { useData } from '../state/data';
 import type { Palette } from '../theme/tokens';
 
-const YEAR_S = 365.25 * 86400;
 
 /** Kerncijfers over het afgelopen jaar: voorbeeldreeks, of het tijdgewogen verloop (zonder inleg) van je server. */
-function useYearMetrics(): Metrics | null {
+function useYearMetrics(): (Metrics & { years?: number }) | null {
   const { live, server, asOf } = useData();
-  const [m, setM] = useState<Metrics | null>(null);
+  const [m, setM] = useState<(Metrics & { years?: number }) | null>(null);
   useEffect(() => {
     if (!live || !server) return;
     let gone = false;
     getPerformance(server, '1J')
       .then(({ points, bench }) => {
         if (gone) return;
-        const span = points.length > 1 ? (points[points.length - 1].t - points[0].t) / YEAR_S : 0;
+        const r = metricsFromPoints(points, bench);
         // Minder dan een maand verloop zegt nog niets over risico.
-        setM(span >= 30 / 365 ? metrics(points.map((p) => p.v), bench.map((p) => p.v), (points.length - 1) / span) : null);
+        setM(r.years >= 30 / 365 ? r : null);
       })
       .catch(() => !gone && setM(null));
     return () => {
@@ -97,12 +97,12 @@ export function Overview() {
   const firePct = profile.fire ? Math.min(total / profile.fire, 1) : 0;
 
   const cells: [string, string, string, string][] = [
-    ['Rendement', m?.ret != null ? pct(m.ret, 1) : '—', m?.ret == null ? c.ink : m.ret >= 0 ? c.pos : c.neg,
-      'Hoeveel je beleggingen het afgelopen jaar stegen of daalden, zonder het geld dat je zelf bijstortte.'],
+    [m?.years != null && m.years < 0.9 ? `Rendement · ${Math.max(1, Math.round(m.years * 12))} mnd` : 'Rendement', m?.ret != null ? pct(m.ret, 1) : '—', m?.ret == null ? c.ink : m.ret >= 0 ? c.pos : c.neg,
+      'Hoeveel je beleggingen stegen of daalden (afgelopen jaar, of korter als Meridian nog geen jaar meekijkt), zonder het geld dat je zelf bijstortte.'],
     ['vs. S&P 500', m?.alpha != null ? `${pp(m.alpha)} pp` : '—', c.gold,
       'Het verschil met de 500 grootste Amerikaanse bedrijven. Plus betekent dat je het beter deed dan de markt.'],
     ['Sharpe', m?.sharpe != null ? num(m.sharpe, 2, 2) : '—', c.ink,
-      'Rendement per eenheid risico. Boven 1 is goed, boven 2 is uitstekend. Hoger is beter.'],
+      'Rendement per jaar per eenheid risico. Boven 1 is goed, boven 2 is uitstekend. Pas zichtbaar na een half jaar meten.'],
     ['Beweeglijkheid', m?.vol != null ? `${num(m.vol, 1, 1)}%` : '—', c.ink,
       'Hoe hard je beleggingen schommelen op jaarbasis. Een wereldwijd aandelenfonds zit rond 15%, bitcoin rond 50%.'],
     ['Grootste daling', m?.mdd != null ? `${num(m.mdd, 1, 1)}%` : '—', m?.mdd ? c.neg : c.ink,
@@ -111,6 +111,12 @@ export function Overview() {
       'Winst of verlies op wat je nu bezit ten opzichte van wat je ervoor betaalde. Pas echt als je verkoopt.'],
   ];
   const [explain, setExplain] = useState<number | null>(null);
+  // Elke minuut opnieuw kijken of de beurzen open zijn.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   let row = 0;
   const next = () => row++;
@@ -146,11 +152,21 @@ export function Overview() {
         <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22, paddingHorizontal: 22, paddingVertical: 10 }}>
           {invest.slice(0, 8).map((p) => {
             const d = dayPct(p);
+            const g = gainOf(p);
+            const mk = marketState(p, now);
             return (
-              <Pressable key={p.id} onPress={() => router.push(`/positie/${p.id}`)} style={{ flexDirection: 'row', gap: 7 }}>
-                <T size={12} w={600} color={c.muted}>{p.tk}</T>
-                {p.price ? <T size={12} num>{num(p.price, 0, p.price < 100 ? 2 : 0)}</T> : null}
-                {d != null ? <T size={12} num color={d >= 0 ? c.pos : c.neg}>{pct(d)}</T> : null}
+              <Pressable key={p.id} onPress={() => router.push(`/positie/${p.id}`)}
+                accessibilityLabel={`${p.name}${mk ? `, ${mk.live ? 'beurs open' : 'beurs dicht'}` : ''}`} style={{ gap: 3 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {mk ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: mk.live ? c.pos : c.faint }} /> : null}
+                  <T size={12} w={700} color={c.ink}>{p.tk}</T>
+                  {p.price ? <T size={12} num color={c.muted}>{num(p.price, 0, p.price < 100 ? 2 : 0)}</T> : null}
+                  {d != null ? <T size={12} w={600} num color={d >= 0 ? c.pos : c.neg}>{pct(d)}</T> : null}
+                </View>
+                <T size={10.5} num color={g ? (g.eur >= 0 ? c.pos : c.neg) : c.faint} style={{ paddingLeft: mk ? 12 : 0 }}>
+                  {g ? `${signed(g.eur)} · ${pct(g.pct, 1)}` : mk && !mk.live ? mk.label : '—'}
+                  {g && mk && !mk.live ? <T size={10.5} color={c.faint}>  · {mk.label}</T> : null}
+                </T>
               </Pressable>
             );
           })}

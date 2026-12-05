@@ -21,9 +21,14 @@ def _ts(d: date) -> float:
     return datetime(d.year, d.month, d.day, tzinfo=config.TZ).timestamp()
 
 
+def _stable(p: dict) -> bool:
+    """Stablecoins (USDC e.d.) tonen we als cash, maar voor de belasting zijn het crypto: overige bezittingen."""
+    return p.get("cat") == "cash" and str(p.get("id", "")).startswith("okx-") and p.get("tk") not in ("EUR",)
+
+
 def split(positions: list[dict]) -> dict:
-    bank = sum(float(p.get("value") or 0) for p in positions if p.get("cat") == "cash")
-    other = sum(float(p.get("value") or 0) for p in positions if p.get("cat") in ("eq", "cr", "gold"))
+    bank = sum(float(p.get("value") or 0) for p in positions if p.get("cat") == "cash" and not _stable(p))
+    other = sum(float(p.get("value") or 0) for p in positions if p.get("cat") in ("eq", "cr", "gold") or _stable(p))
     return {"bank": round(bank, 2), "other": round(other, 2), "total": round(bank + other, 2)}
 
 

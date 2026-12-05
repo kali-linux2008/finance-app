@@ -51,7 +51,7 @@ describe('kosten', () => {
   });
 
   it('kosten maken je FIRE-datum later en je vermogen kleiner', () => {
-    expect(futureValue(1000, 0, 12, 12)).toBeCloseTo(1000 * 1.01 ** 12);
+    expect(futureValue(1000, 0, 12, 12)).toBeCloseTo(1120); // 12% per jaar is na een jaar precies 12%
     const i = costImpact(total, GOALS.monthly, GOALS.returnPct, GOALS.fire, 0.5);
     expect(i.euros).toBeGreaterThan(0);
     expect(i.months).toBeGreaterThan(0);

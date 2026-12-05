@@ -71,3 +71,35 @@ def test_api_pdf(store, monkeypatch):
         assert c.post("/api/bank/pdf", headers=h, content=PDF.read_bytes()).json()["newTransactions"] == 0
         big = {**h, "Content-Length": str(api.MAX_BODY_PDF + 1)}
         assert c.post("/api/bank/pdf", headers=big, content=b"%PDF").status_code == 413
+
+
+CARD = """                                     Transactieoverzicht
+Rabo GoldCard Visa
+                                                       Details Creditcard
+                                                       Kaartnummer          **** **** **** 6459      bijgeschreven
+Datum overzicht          05-12-2026
+                                                       Periode              05-11-2026 t/m 04-12-2026
+  Transactiedatum           Omschrijving/naam                                                       Bedrag €
+  02-12-2026                Trading 212 EU GmbH Ratingen DEU Google Pay                               -503,50
+  03-12-2026                Albert Heijn 1234 Rijssen NLD                                              -20,00
+  04-12-2026                Terugbetaling Bol.com                                                        5,00
+"""
+
+
+def test_creditcard_statement(store):
+    from meridian import banktx, performance
+    from meridian.sources import manual
+    assert rabopdf.is_card(CARD)
+    card, txs = rabopdf.parse_card(CARD)
+    assert card == {"last4": "6459", "owed": 518.5, "date": "2026-12-04"}
+    assert [t["amount"] for t in txs] == [-503.5, -20.0, 5.0]
+    store.add_bank_tx(txs)
+    # Storten bij Trading 212 met de kaart telt als inleg, net als een overboeking.
+    assert banktx.summary(store, 12)["invested"]["t212"] == 503.5
+    assert [a for _, a in performance.flows(store)] == [503.5]
+    store.set_setting("manual", {"debts": [{"name": "Rabo creditcard", "value": 503.5}]})
+    manual.set_card(store, card)
+    manual.set_card(store, card)  # nog eens: niet dubbel
+    assert store.get_setting("manual")["debts"] == [{"name": "Rabo creditcard ·6459", "value": 518.5}]
+    with pytest.raises(rabopdf.PdfError):
+        rabopdf.parse_card("Rekeningafschrift")

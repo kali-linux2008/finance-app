@@ -53,6 +53,48 @@ export type Metrics = {
   sharpe: number | null;
 };
 
+export type Pt = { t: number; v: number };
+const YEAR_S = 365.25 * 86400;
+
+/** Eén punt per dag (de laatste meting), zodat de vele metingen van vandaag niet zwaarder tellen. */
+export function daily(points: Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const p of points) {
+    const prev = out[out.length - 1];
+    if (prev && Math.floor(prev.t / 86400) === Math.floor(p.t / 86400)) out[out.length - 1] = p;
+    else out.push(p);
+  }
+  return out;
+}
+
+/** Jaarlijkse volatiliteit in % uit metingen met tijdstip; werkt ook als er dagen ontbreken. */
+export function volatilityTimed(points: Pt[]): number | null {
+  if (points.length < 3) return null;
+  let sum = 0;
+  let years = 0;
+  for (let i = 1; i < points.length; i++) {
+    const dt = (points[i].t - points[i - 1].t) / YEAR_S;
+    if (dt <= 0 || !points[i - 1].v || points[i].v <= 0) continue;
+    const r = Math.log(points[i].v / points[i - 1].v);
+    sum += r * r;
+    years += dt;
+  }
+  return years > 0 ? Math.sqrt(sum / years) * 100 : null;
+}
+
+/** Kerncijfers uit het tijdgewogen verloop van de server (met tijdstippen). `years`: hoe lang de reeks is. */
+export function metricsFromPoints(pfRaw: Pt[], benchRaw: Pt[]): Metrics & { years: number } {
+  const pf = daily(pfRaw);
+  const bench = benchRaw.length === pfRaw.length ? daily(benchRaw) : [];
+  const years = pf.length > 1 ? (pf[pf.length - 1].t - pf[0].t) / YEAR_S : 0;
+  const ret = totalReturn(pf.map((p) => p.v));
+  const b = bench.length === pf.length ? totalReturn(bench.map((p) => p.v)) : null;
+  const vol = volatilityTimed(pf);
+  // Sharpe vraagt een rendement per jaar. Onder een half jaar is omrekenen naar een jaar niet eerlijk.
+  const annual = ret != null && years >= 0.5 ? ((1 + ret / 100) ** (1 / years) - 1) * 100 : null;
+  return { ret, alpha: ret != null && b != null ? ret - b : null, vol, mdd: maxDrawdown(pf.map((p) => p.v)), sharpe: sharpe(annual, vol), years };
+}
+
 /** Alle kerncijfers uit een jaarreeks (`perYear` = aantal punten per jaar, bijv. 52 voor weken). */
 export function metrics(pf: number[], bench: number[], perYear: number): Metrics {
   const ret = totalReturn(pf);
