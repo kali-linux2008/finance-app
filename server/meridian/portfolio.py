@@ -107,10 +107,17 @@ def merge_crypto(positions: list[Position]) -> list[Position]:
         group.sort(key=lambda p: -p.value)
         first = group[0]
         qty = sum(p.qty or 0 for p in group)
+        # Aankoopprijs: bekend voor (bijna) alles, dan het kleine onbekende stukje (bijv. op je Trezor)
+        # op de waarde van nu zetten: geen winst of verlies. Anders onbekend, liever dan een fout getal.
+        known = [p for p in group if p.cost is not None]
+        known_value = sum(p.value for p in known)
+        total_value = sum(p.value for p in group)
+        cost = (round(sum(p.cost for p in known) + total_value - known_value, 2)
+                if known and total_value and known_value >= 0.9 * total_value else None)
         out.append(Position(
             id=tk.lower(), tk=tk, name=first.name, cls="Crypto", cat="cr", src=" · ".join(p.src for p in group),
             value=round(sum(p.value for p in group), 2), tile=2, qty=round(qty, 8), unit=first.unit,
-            price=first.price, cur=first.cur, dayChange=first.dayChange,
+            price=first.price, cur=first.cur, dayChange=first.dayChange, cost=cost,
             wallets=[Wallet(
                 name=p.src, qty=f"{p.qty:.4f} {p.unit}".replace(".", ","), value=p.value,
                 icon="lock" if p.id.startswith("trezor") else "currency_exchange",
