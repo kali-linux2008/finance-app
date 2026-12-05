@@ -69,9 +69,26 @@ def outages(store: Store, now: float | None = None) -> list[dict]:
     return sent
 
 
+FLOWS_EVERY = 6 * 3600
+
+
+async def sync_t212_flows(store: Store, client: httpx.AsyncClient) -> None:
+    """Stortingen en opnames van Trading 212 bijwerken (voor een eerlijk rendement)."""
+    from .sources import trading212
+
+    secret = store.get_secret("t212")
+    if not secret:
+        return
+    try:
+        await trading212.sync_flows(client, store, secret)
+    except (trading212.T212Error, httpx.HTTPError) as e:
+        log.warning("Stortingen Trading 212 niet bijgewerkt: %s", e)
+
+
 async def loop(store: Store, client: httpx.AsyncClient) -> None:
     await asyncio.sleep(60)  # eerst rustig opstarten
     last_refresh = 0.0
+    last_flows = 0.0
     while True:
         try:
             now = datetime.now(config.TZ)
@@ -81,6 +98,9 @@ async def loop(store: Store, client: httpx.AsyncClient) -> None:
                 # Ook als je de app niet opent, zodat weekoverzicht en mijlpalen kloppen.
                 await portfolio.build(store, client)
             outages(store)
+            if time.time() - last_flows >= FLOWS_EVERY:
+                last_flows = time.time()
+                await sync_t212_flows(store, client)
         except Exception:  # noqa: BLE001
             log.exception("Onderhoud: onverwachte fout")
         await asyncio.sleep(CHECK_EVERY)

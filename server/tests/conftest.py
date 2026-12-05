@@ -37,3 +37,9 @@ def no_retry_wait(monkeypatch):
     async def instant(_):
         pass
     monkeypatch.setattr(net, "_sleep", instant)
+
+
+@pytest.fixture(autouse=True)
+def no_tailscale_only(monkeypatch):
+    """De echte .env kan 'alleen Tailscale' aanzetten; de testclient komt niet van een Tailscale-adres."""
+    monkeypatch.delenv("MERIDIAN_ALLEEN_TAILSCALE", raising=False)

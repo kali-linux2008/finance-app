@@ -1,7 +1,7 @@
 // Stresstest en weerbaarheid (in de geest van Ray Dalio: wees voorbereid op elk klimaat) en
 // kosten (John Bogle: kosten zijn het enige rendement dat je zeker weet). Puur rekenwerk, te testen.
 import type { Category, Position } from '../data/sample';
-import { monthsToTarget } from './goals';
+import { monthFactor, monthsToTarget } from './goals';
 import { CATEGORY_NAMES, sumCategory } from './portfolio';
 
 // ---------- Stresstest ----------
@@ -128,7 +128,7 @@ export function fundCosts(list: Position[]): Costs {
 /** Waarde na `months` maanden met maandinleg en jaarrendement. */
 export function futureValue(start: number, monthly: number, yearlyPct: number, months: number): number {
   let v = start;
-  for (let m = 0; m < months; m++) v = v * (1 + yearlyPct / 1200) + monthly;
+  for (let m = 0; m < months; m++) v = v * monthFactor(yearlyPct) + monthly;
   return v;
 }
 

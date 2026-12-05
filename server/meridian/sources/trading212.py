@@ -153,7 +153,13 @@ async def _cash(client: httpx.AsyncClient, base: str, headers: dict, res: Source
         if s.get("currency") and s["currency"] != "EUR":
             res.warnings.append(f"Je Trading 212-account is in {s['currency']}; bedragen zijn niet omgerekend.")
         cash = s.get("cash") or {}
-        return float(cash.get("availableToTrade") or 0) + float(cash.get("inPies") or 0)
+        free = float(cash.get("availableToTrade") or 0) + float(cash.get("inPies") or 0)
+        # Trading 212 telt soms geld mee dat nog niet vrij is (bijv. een storting die net binnen is).
+        # De accountwaarde min je beleggingen is wat er echt aan geld staat, net als in de app.
+        total, inv = s.get("totalValue"), (s.get("investments") or {}).get("currentValue")
+        if total is not None and inv is not None:
+            return max(float(total) - float(inv), free)
+        return free
     except T212NotFound:
         c = await _get(client, base, "/equity/account/cash", headers)
         return float(c.get("free") or 0) + float(c.get("pieCash") or 0)
@@ -198,3 +204,48 @@ def _from_portfolio(row: dict, meta: dict[str, dict]) -> Position:
         value=round((cost + ppl) if cost is not None else qty * price, 2), tile=1, qty=qty, unit="st",
         price=price, cur=cur, cost=round(cost, 2) if cost is not None else None,
     )
+
+
+# ---------------------------------------------------------------- stortingen en opnames
+
+FLOW_TYPES = ("DEPOSIT", "WITHDRAW", "TRANSFER")  # geld erin of eruit; rente en kosten zijn rendement
+FLOWS_KEY = "t212.flows"
+
+
+async def sync_flows(client: httpx.AsyncClient, store, secret: dict) -> int:
+    """Stortingen en opnames zoals Trading 212 ze zelf bijhoudt, ook betalen met de Trading 212-kaart.
+
+    Nieuwste eerst; we stoppen bij een transactie die we al kennen. Geeft het aantal nieuwe terug."""
+    base = DEMO if secret.get("demo") else LIVE
+    headers = auth_header(secret["key"], secret.get("secret"))
+    known = store.get_setting(FLOWS_KEY) or {"items": {}}
+    items: dict = known["items"]
+    new, path = 0, "/history/transactions?limit=50"
+    root = base.rsplit("/api/", 1)[0]
+    while path:
+        page = await request(client, base if path.startswith("/history") else root, "GET", path, headers)
+        rows = page.get("items") or [] if isinstance(page, dict) else []
+        stop = False
+        for r in rows:
+            ref = r.get("reference")
+            if not ref or ref in items:
+                stop = True
+                continue
+            if r.get("type") in FLOW_TYPES and r.get("currency", "EUR") == "EUR":
+                items[ref] = [r.get("dateTime", ""), round(float(r.get("amount") or 0), 2), r["type"]]
+                new += 1
+            else:
+                items[ref] = None  # wel onthouden, zodat we weten tot waar we al waren
+        path = None if stop or not isinstance(page, dict) else page.get("nextPagePath")
+        if path:
+            await _sleep(10)  # Trading 212 staat hier maar 6 verzoeken per minuut toe
+    store.set_setting(FLOWS_KEY, {"items": items, "synced": time.time()})
+    return new
+
+
+def flows(store) -> list[tuple[str, float]] | None:
+    """(datum-tijd, bedrag): + gestort, − opgenomen. None als we het (nog) niet van Trading 212 weten."""
+    data = store.get_setting(FLOWS_KEY)
+    if not data:
+        return None
+    return sorted((v[0], v[1]) for v in data["items"].values() if v)

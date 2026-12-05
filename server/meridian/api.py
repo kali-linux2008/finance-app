@@ -499,7 +499,12 @@ async def post_pdf(request: Request, s: Store = Depends(store)) -> dict:
         if len(raw) > rabopdf.MAX_BYTES:
             raise HTTPException(413, "Dit bestand is te groot. Download een kortere periode.")
     try:
-        found, txs = await run_in_threadpool(lambda: rabopdf.parse(rabopdf.to_text(bytes(raw))))
+        text = await run_in_threadpool(lambda: rabopdf.to_text(bytes(raw)))
+        if rabopdf.is_card(text):
+            card, txs = rabopdf.parse_card(text)
+            manual.set_card(s, card)
+            return {**_csv_state(s), "found": 0, "card": card, "newTransactions": s.add_bank_tx(txs)}
+        found, txs = rabopdf.parse(text)
     except rabopdf.PdfError as e:
         raise HTTPException(400, str(e)) from e
     rabocsv.save(s, found)

@@ -93,23 +93,44 @@ async def find_domain(client: httpx.AsyncClient, secret: dict) -> str:
                    "Maakte je hem in de demo-omgeving, voeg dan --demo toe.", WRONG_REGION) from last
 
 
-async def balances(client: httpx.AsyncClient, secret: dict) -> dict[str, float]:
-    """Hoeveelheid per munt, handelsaccount en fundingaccount bij elkaar opgeteld."""
+# Stablecoins volgen de dollar of euro: dat is cash bij je broker, geen crypto-belegging.
+CASH = ("EUR", "USDC", "USDT", "EURC", "DAI", "FDUSD", "PYUSD")
+
+
+async def balances(client: httpx.AsyncClient, secret: dict, avg: dict[str, float] | None = None) -> dict[str, float]:
+    """Hoeveelheid per munt, handelsaccount en fundingaccount bij elkaar opgeteld.
+
+    Met `avg` erbij vullen we de gemiddelde aankoopprijs per munt in dollars (zoals OKX die zelf bijhoudt)."""
     total: dict[str, float] = {}
     trading = await _get(client, secret, "/api/v5/account/balance")
     for acc in trading:
         for d in acc.get("details") or []:
             total[d["ccy"]] = total.get(d["ccy"], 0) + float(d.get("eq") or d.get("cashBal") or 0)
+            if avg is not None and (px := _float(d.get("openAvgPx"))) > 0:
+                avg[d["ccy"]] = px
     for d in await _get(client, secret, "/api/v5/asset/balances"):
         total[d["ccy"]] = total.get(d["ccy"], 0) + float(d.get("bal") or 0)
     return {k: v for k, v in total.items() if v > 0}
+
+
+def _float(v) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 async def fetch(client: httpx.AsyncClient, secret: dict) -> SourceResult:
     name = "OKX" + (" (demo)" if secret.get("demo") else "")
     res = SourceResult(id="okx", name=name)
     value_before = 0.0
-    for ccy, qty in (await balances(client, secret)).items():
+    avg: dict[str, float] = {}
+    held = await balances(client, secret, avg)
+    try:  # aankoopprijzen staan in dollars; omrekenen met de koers van nu (zoals de OKX-app)
+        usd_eur = (await prices.eur_price(client, "USDC"))[0] if avg else 0.0
+    except prices.PriceError:
+        usd_eur = 0.0
+    for ccy, qty in held.items():
         try:
             price, day = await prices.eur_price(client, ccy)
         except prices.PriceError as e:
@@ -119,11 +140,12 @@ async def fetch(client: httpx.AsyncClient, secret: dict) -> SourceResult:
         if value < MIN_VALUE:
             continue
         value_before += value / (1 + day / 100)
-        cash = ccy in ("EUR",)
+        cash = ccy in CASH  # euro en stablecoins: geld dat wacht, geen belegging
         res.positions.append(Position(
             id=f"okx-{ccy}", tk=ccy, name=NAMES.get(ccy, ccy), cls="Cash" if cash else "Crypto",
             cat="cash" if cash else "cr", src=name, value=round(value, 2), tile=4 if cash else 2,
             qty=qty, unit=ccy, price=price, cur="EUR", dayChange=None if cash else round(day, 2),
+            cost=round(qty * avg[ccy] * usd_eur, 2) if not cash and avg.get(ccy) and usd_eur else None,
         ))
     if value_before:
         res.change = round((res.value / value_before - 1) * 100, 2)

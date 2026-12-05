@@ -44,3 +44,31 @@ describe('briefing', () => {
     expect(b.headline).toMatch(/binnen 2 procentpunt/);
   });
 });
+
+describe('kerncijfers uit metingen met tijdstip', () => {
+  const { daily, volatilityTimed, metricsFromPoints } = require('../metrics');
+  const D = 86400;
+  it('telt één meting per dag, ook als vandaag vaak gemeten is', () => {
+    const pts = [{ t: 0, v: 100 }, { t: D, v: 101 }, { t: 2 * D + 10, v: 102 }, { t: 2 * D + 20, v: 103 }];
+    expect(daily(pts).map((p: { v: number }) => p.v)).toEqual([100, 101, 103]);
+  });
+  it('volatiliteit hangt niet af van hoe vaak er gemeten is', () => {
+    // Elke dag afwisselend +1% en -1%: ongeveer 19% per jaar.
+    const pts = Array.from({ length: 200 }, (_, i) => ({ t: i * D, v: 100 * (i % 2 ? 1.01 : 1) }));
+    const v = volatilityTimed(pts);
+    expect(v).toBeGreaterThan(18.5);
+    expect(v).toBeLessThan(19.5);
+    // Een ontbrekende dag (2 dagen tussen metingen) telt als 2 dagen, niet als 1.
+    const gap = pts.filter((_, i) => i !== 5);
+    expect(Math.abs(volatilityTimed(gap) - v)).toBeLessThan(1.5);
+  });
+  it('Sharpe pas na een half jaar, met rendement per jaar', () => {
+    const short = metricsFromPoints([{ t: 0, v: 100 }, { t: 30 * D, v: 105 }, { t: 60 * D, v: 110 }], []);
+    expect(short.ret).toBeCloseTo(10);
+    expect(short.sharpe).toBeNull();
+    const yearPts = Array.from({ length: 731 }, (_, i) => ({ t: i * D, v: 100 * 1.1 ** (i / 365.25) * (i % 2 ? 1.005 : 1) }));
+    const two = metricsFromPoints(yearPts, []);
+    expect(two.years).toBeCloseTo(2, 1);
+    expect(two.sharpe).not.toBeNull();
+  });
+});
