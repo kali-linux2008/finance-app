@@ -1,6 +1,7 @@
 """HTTP-API voor de app. Alles behalve /api/health en /api/koppel vraagt de apparaat-sleutel."""
 
 import asyncio
+import ipaddress
 import logging
 import os
 import re
@@ -60,8 +61,27 @@ MAX_BODY = 6_000_000  # ruim genoeg voor een Rabo-CSV; grotere verzoeken weigere
 MAX_BODY_PDF = rabopdf.MAX_BYTES  # een rekeningafschrift van jaren kan een paar MB zijn
 
 
+# Alleen via Tailscale (versleuteld) en vanaf de server zelf. Je thuiswifi is onversleuteld: daar kan
+# iemand je sleutel onderscheppen. Aanzetten in .env: MERIDIAN_ALLEEN_TAILSCALE=1
+TRUSTED = [ipaddress.ip_network(n) for n in ("100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.0/8", "::1/128",
+                                             "172.16.0.0/12")]  # 172.16/12: Docker op de server zelf
+
+
+def trusted_client(host: str | None) -> bool:
+    try:
+        ip = ipaddress.ip_address(host or "")
+    except ValueError:
+        return False
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return any(ip in n for n in TRUSTED)
+
+
 @app.middleware("http")
 async def safety(request, call_next):
+    if os.environ.get("MERIDIAN_ALLEEN_TAILSCALE") == "1" and not trusted_client(request.client.host if request.client else None):
+        return JSONResponse({"detail": "Alleen bereikbaar via Tailscale. Zet Tailscale aan op je telefoon en gebruik het 100.…-adres."},
+                            status_code=403)
     size = request.headers.get("content-length")
     limit = MAX_BODY_PDF if request.url.path == "/api/bank/pdf" else MAX_BODY
     if size and size.isdigit() and int(size) > limit:
