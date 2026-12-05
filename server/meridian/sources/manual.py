@@ -152,3 +152,15 @@ def outside(data: dict) -> dict | None:
         if home.get("note"):
             out["mortgageNote"] = home["note"]
     return out
+
+
+def set_card(store, card: dict) -> dict:
+    """Wat je nog moet betalen op je creditcard, als schuld. Vervangt het vorige bedrag van die kaart."""
+    data = store.get_setting("manual") or {}
+    name = f"Rabo creditcard ·{card['last4']}"
+    debts = [d for d in data.get("debts") or [] if not str(d.get("name", "")).startswith("Rabo creditcard")]
+    if card["owed"] > 0:
+        debts.append({"name": name, "value": card["owed"]})
+    data = update(data, {"debts": debts})
+    store.set_setting("manual", data)
+    return data

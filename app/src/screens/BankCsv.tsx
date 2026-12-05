@@ -19,6 +19,7 @@ const STEPS = [
   'Alle rekeningen in één PDF mag: je betaal- en spaarrekening worden allebei herkend.',
   'Tik hieronder op "Kies PDF of CSV" en kies het bestand uit Downloads.',
   'Een CSV van rabobank.nl (Download transacties) werkt ook.',
+  'Heb je een creditcard? Stuur ook het transactieoverzicht van je kaart (PDF). Wat je nog moet betalen komt dan bij je schulden, en stortingen bij je broker met de kaart tellen als inleg.',
 ];
 
 type Picked = { uri: string; pdf: boolean };
@@ -76,7 +77,8 @@ export function BankCsv() {
         : await uploadBankCsv(server, await readText(file.uri));
       setState(r);
       const n = r.newTransactions ?? 0;
-      say(`${r.found ?? 0} ${r.found === 1 ? 'rekening' : 'rekeningen'} bijgewerkt · ${n} nieuwe ${n === 1 ? 'transactie' : 'transacties'}`);
+      if (r.card) say(`Creditcard ·${r.card.last4}: nog te betalen ${eur(r.card.owed)} · ${n} nieuwe ${n === 1 ? 'transactie' : 'transacties'}`);
+      else say(`${r.found ?? 0} ${r.found === 1 ? 'rekening' : 'rekeningen'} bijgewerkt · ${n} nieuwe ${n === 1 ? 'transactie' : 'transacties'}`);
       refresh(true).catch(() => {});
     } catch (e) {
       setError((e as Error).message);

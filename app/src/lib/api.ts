@@ -193,7 +193,7 @@ export const searchInstruments = async (cfg: ServerConfig, q: string) =>
 // Rabobank-CSV: saldi uit een gedownload bestand (bijv. je spaarrekening).
 export type CsvState = {
   accounts: { iban: string; balance: number; date: string; kind?: string | null }[];
-  uploaded: number | null; reminder: string; found?: number; newTransactions?: number;
+  uploaded: number | null; reminder: string; found?: number; newTransactions?: number; card?: { last4: string; owed: number; date: string | null };
 };
 
 export const getBankCsv = (cfg: ServerConfig) => request<CsvState>(`${cfg.url}/api/bank/csv`, auth(cfg));
